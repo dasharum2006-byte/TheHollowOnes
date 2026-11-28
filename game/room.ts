@@ -1,5 +1,5 @@
 import { ROOM_HEADING, ROOM_BODY, SCENE1_DICTIONARY, SCENE2_DICTIONARY, CAT_HEADING, CAT_BODY, SCENE3_DICTIONARY, PARENTS_HEADING, PARENTS_BODY, SCENE4_DICTIONARY, FATHER_HEADING, FATHER_BODY, CHAT_BODY, SCENE5_DICTIONARY, SCENE6_DICTIONARY, MOM_HEADING, MOM_BODY, SCENE7_DICTIONARY, BIRTHDAY_SIGN, BIRTHDAY_WISH, BIRTHDAY_SIGNATURE, PLAYGROUND_BODY, PLAYGROUND_DICTIONARY, PLANE_BODY, PLANE_DICTIONARY, CRASH_BODY, SEA_BODY, SEA_DICTIONARY } from "./config"
-import { started } from "./hud"
+import { introVoice, started } from "./hud"
 import { DOLPHIN_GAME_BODY, DOLPHIN_GAME_DICTIONARY } from "./config"
 import { startCatSea } from "./CatSea"
 import { IslandTap } from "./Island"
@@ -7,26 +7,45 @@ import { IslandTap } from "./Island"
 const happy = signal(false)
 const nextShown = signal(false)
 const tip = signal("")
+const tipText = signal("")
+
+const NEXT_DELAY = 2000
+let nextTimer: ReturnType<typeof setTimeout> | null = null
+
+const clearTip = () => {
+    tip.value = ""
+    tipText.value = ""
+}
+
+const clearNext = () => {
+    if (nextTimer !== null) {
+        clearTimeout(nextTimer)
+        nextTimer = null
+    }
+    nextShown.value = false
+}
+
+const showNextAfter = (delay: number = NEXT_DELAY) => {
+    clearNext()
+    nextTimer = setTimeout(() => {
+        nextTimer = null
+        nextShown.value = true
+    }, delay)
+}
 
 // Флаги: speaking поднимается при старте аудио и опускается по его окончанию
 // Аудио временно отключено: файл нужно загрузить без апострофа в имени (например I_am_12.mp3)
 const VOICE_FALLBACK_MS = 30000
 let gen = 0
-const voice = new AudioPlayer(asset("/audio/i12.mp3"))
-voice.addEventListener("completed", () => { if (gen === 0) happy.value = false })
+introVoice.addEventListener("completed", () => { if (gen === 0) happy.value = false })
 
 let began = false
 effect(() => {
     if (!started.value || began) return
     began = true
-    setTimeout(() => {
-        if (gen !== 0) return
-        happy.value = true
-        voice.time = 0
-        voice.play()
-        setTimeout(() => { if (gen === 0) happy.value = false }, VOICE_FALLBACK_MS)
-    }, 500)
-    setTimeout(() => { nextShown.value = true }, 2000)
+    happy.value = true
+    setTimeout(() => { if (gen === 0) happy.value = false }, VOICE_FALLBACK_MS)
+    showNextAfter()
 })
 
 const page = signal(0)
@@ -65,6 +84,27 @@ const planeVoices = [
 ]
 let planeIdx = -1
 const choicesShown = signal(false)
+let choiceTimer: ReturnType<typeof setTimeout> | null = null
+
+const enterPage = (n: number) => {
+    page.value = n
+    clearTip()
+    clearNext()
+    choicesShown.value = false
+    if (choiceTimer !== null) {
+        clearTimeout(choiceTimer)
+        choiceTimer = null
+    }
+    if (n === 9) {
+        choiceTimer = setTimeout(() => {
+            choiceTimer = null
+            choicesShown.value = true
+        }, NEXT_DELAY)
+        return
+    }
+    showNextAfter()
+}
+
 const shakeX = signal(0)
 const shakeY = signal(0)
 const darkness = signal(0)
@@ -96,7 +136,7 @@ const crashVoices = [
 let crashIdx = -1
 const playCrash = (i: number) => {
     if (page.value !== 9) return
-    if (i >= crashVoices.length) { crashIdx = -1; choicesShown.value = true; stopPlaneEffects(); return }
+    if (i >= crashVoices.length) { crashIdx = -1; stopPlaneEffects(); return }
     crashIdx = i
     crashVoices[i].time = 0
     crashVoices[i].play()
@@ -106,7 +146,7 @@ crashVoices.forEach((v, i) => {
 })
 const playPlane = (i: number) => {
     if (page.value !== 8 || i >= planeVoices.length) {
-        if (page.value === 8 && i >= planeVoices.length) { planeIdx = -1; nextShown.value = true }
+        if (page.value === 8 && i >= planeVoices.length) { planeIdx = -1 }
         return
     }
     planeIdx = i
@@ -158,9 +198,86 @@ const startCat = () => {
             catX.value = CAT_TARGET
             catFrame.value = CAT_FRAMES.length - 1
             clearInterval(timer)
-            nextShown.value = true
         }
     }, interval)
+}
+
+const goNext = () => {
+    clearTip()
+    clearNext()
+
+    if (page.value === 0) {
+        gen++
+        introVoice.stop()
+        happy.value = false
+        enterPage(1)
+        startCat()
+        return
+    }
+
+    if (page.value === 1) {
+        voice2.stop()
+        happy.value = false
+        enterPage(2)
+        voice3.time = 0
+        voice3.play()
+        return
+    }
+
+    if (page.value === 2) {
+        voice3.stop()
+        enterPage(3)
+        voice4.time = 0
+        voice4.play()
+        return
+    }
+
+    if (page.value === 3) {
+        voice4.stop()
+        enterPage(4)
+        voice5.time = 0
+        voice5.play()
+        return
+    }
+
+    if (page.value === 4) {
+        voice5.stop()
+        enterPage(5)
+        voice7.time = 0
+        voice7.play()
+        return
+    }
+
+    if (page.value === 5) {
+        voice7.stop()
+        enterPage(6)
+        voice6.time = 0
+        voice6.play()
+        return
+    }
+
+    if (page.value === 6) {
+        voice6.stop()
+        enterPage(7)
+        voice8.time = 0
+        voice8.play()
+        return
+    }
+
+    if (page.value === 7) {
+        voice8.stop()
+        enterPage(8)
+        playPlane(0)
+        return
+    }
+
+    if (page.value === 8) {
+        stopPlane()
+        enterPage(9)
+        crashIdx = -1
+        startPlaneEffects()
+        playCrash(0)
+    }
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -169,7 +286,7 @@ const reFor = (dict: Record<string, string>) => {
     let re = matchers.get(dict)
     if (!re) {
         const phrases = Object.keys(dict).sort((a, b) => b.length - a.length)
-        re = new RegExp("(" + phrases.map(escapeRe).join("|") + ")", "gi")
+        re = new RegExp("\\b(" + phrases.map(escapeRe).join("|") + ")\\b", "gi")
         matchers.set(dict, re)
     }
     return re
@@ -179,45 +296,47 @@ const lookupIn = (dict: Record<string, string>, s: string) => {
     return k ? dict[k] : ""
 }
 
-const LINE = 22
-const plain = (t: string, fs: number = 17) => UIText(t).style({ color: "#000000", fontSize: fs, lineHeight: fs + 5, height: fs + 5 })
-
-const Paragraph = (text: string, pi: number, dict: Record<string, string>, fs: number = 17) => {
-    const LINE = fs + 5
+const Paragraph = (text: string, pi: number, dict: Record<string, string>, fs: number = 17, align: "left" | "center" = "left") => {
+    const line = fs + 5
     const parts = Object.keys(dict).length === 0 ? [text] : text.split(reFor(dict))
-    const items: any[] = []
+    const runs: UITextPart[] = []
+
     parts.forEach((part, i) => {
         if (!part) return
         if (i % 2 === 1) {
             const tr = lookupIn(dict, part)
             const id = `${page.peek()}-${pi}-${i}`
-            items.push(
-                UIColumn(
-                    UIButton(UIText(part).style({ fontSize: fs, lineHeight: LINE, height: LINE, textDecoration: "underline", color: () => (tip.value === id ? "#8a4fff" : "#333333") }))
-                        .style({ height: LINE, $pressed: { opacity: 0.6 } })
-                        .onClick(() => {
-                            if (tip.value === id) { tip.value = ""; return }
-                            tip.value = id
-                            setTimeout(() => { if (tip.value === id) tip.value = "" }, 2000)
-                        }),
-                    UIRow(
-                        UIText(tr).style({
-                            flexShrink: 0,
-                            color: "#8a4fff", fontSize: fs, fontWeight: 700, textAlign: "center",
-                            bgColor: "#ffffffe3", borderRadius: 10, px: 6, py: 4,
-                        }),
-                    ).style({
-                        position: "absolute", left: -140, right: -140, bottom: LINE + 4,
-                        justifyContent: "center", alignItems: "center", overflow: "visible",
-                        display: () => (tip.value === id ? "flex" : "none"),
+            runs.push(
+                UIText(part)
+                    .style({
+                        textDecoration: "underline",
+                        color: () => (tip.value === id ? "#8a4fff" : "#333333"),
+                    })
+                    .onClick(() => {
+                        if (tip.value === id) {
+                            clearTip()
+                            return
+                        }
+                        tip.value = id
+                        tipText.value = tr
+                        setTimeout(() => {
+                            if (tip.value === id) clearTip()
+                        }, 2500)
                     }),
-                ).style({ overflow: "visible" }),
             )
         } else {
-            part.split(/(\s+)/).forEach((w) => { if (w.trim()) items.push(plain(w.trim(), fs)) })
+            runs.push(part)
         }
     })
-    return UIRow(items).style({ flexWrap: "wrap", alignItems: "flex-start", overflow: "visible", gap: 4, justifyContent: "center" })
+
+    return UIText(runs).style({
+        fontSize: fs,
+        lineHeight: line,
+        color: "#000000",
+        textAlign: align,
+        width: "100%",
+        textWrap: "pretty",
+    })
 }
 
 const seaShown = signal(false)
@@ -228,7 +347,7 @@ const seaPlayBtn = UIButton(UIText("Play").style({ color: "#1a1028", fontSize: 2
     .onClick(() => {
         seaIdx = -1
         seaVoices.forEach((v) => v.stop())
-        tip.value = ""
+        clearTip()
         seaShown.value = false
         startCatSea()
     })
@@ -244,7 +363,7 @@ const seaVoices = [
 let seaIdx = -1
 const playSea = (i: number) => {
     if (!seaShown.value) { seaIdx = -1; return }
-    if (i >= seaVoices.length) { seaIdx = -1; tip.value = ""; seaDone.value = true; return }
+    if (i >= seaVoices.length) { seaIdx = -1; clearTip(); seaDone.value = true; return }
     seaIdx = i
     seaVoices[i].time = 0
     seaVoices[i].play()
@@ -256,9 +375,9 @@ const goSea = () => {
     crashVoices.forEach((v) => v.stop())
     crashIdx = -1
     stopPlaneEffects()
-    tip.value = ""
+    clearTip()
     seaShown.value = true
-    setTimeout(() => playSea(0), 500)
+    playSea(0)
 }
 
 export const makeSea = () =>
@@ -335,7 +454,7 @@ export const makeRoom = () =>
                 position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
                 display: () => (tip.value ? "flex" : "none"),
             })
-            .onClick(() => { tip.value = "" }),
+            .onClick(() => { clearTip() }),
         UIColumn(
             UIColumn(() => {
                 const pg = page.value
@@ -348,17 +467,27 @@ export const makeRoom = () =>
                     heading ? UIText(heading).style({ color: "#000000", fontSize: 18, fontWeight: 700, textAlign: "center" }) : null,
                     ...body.split("\n\n").map((p, i) => Paragraph(p, i, dict, fs)),
                 ]
-            }).style({ bgColor: "#ffffffd2", borderRadius: 16, p: 12, gap: 8, overflow: "visible" }),
+            }).style({
+                bgColor: "#ffffffd2", borderRadius: 16, p: 12,
+                pb: () => (tipText.value ? 56 : 12),
+                gap: 8, overflow: "visible", alignItems: "stretch",
+            }),
+            UIText(() => tipText.value).style({
+                position: "absolute", left: 12, right: 12, bottom: 10,
+                textAlign: "center", color: "#8a4fff", fontSize: 18, fontWeight: 700,
+                bgColor: "#f2eaff", borderRadius: 12, py: 8, px: 12,
+                display: () => (tipText.value ? "flex" : "none"), zIndex: 30,
+            }).onClick(() => clearTip()),
         ).style({ position: "absolute", top: () => (page.value >= 7 ? 330 : page.value >= 2 ? 510 : 64), left: 12, right: 12, overflow: "visible", display: () => (page.value === 5 ? "none" : "flex") }),
-        UIColumn(Paragraph(BIRTHDAY_SIGN, 0, SCENE7_DICTIONARY, 12)).style({
+        UIColumn(Paragraph(BIRTHDAY_SIGN, 0, SCENE7_DICTIONARY, 12, "center")).style({
             position: "absolute", top: 160, left: 96, width: 132, overflow: "visible",
             display: () => (page.value === 5 ? "flex" : "none"),
         }),
-        UIColumn(...BIRTHDAY_WISH.split("\n").map((l, i) => Paragraph(l, i + 1, SCENE7_DICTIONARY, 10))).style({
+        UIColumn(...BIRTHDAY_WISH.split("\n").map((l, i) => Paragraph(l, i + 1, SCENE7_DICTIONARY, 10, "center"))).style({
             position: "absolute", top: 70, left: 236, width: 100, gap: 4, overflow: "visible",
             display: () => (page.value === 5 ? "flex" : "none"),
         }),
-        UIColumn(...BIRTHDAY_SIGNATURE.split("\n").map((l, i) => Paragraph(l, i + 5, SCENE7_DICTIONARY, 17))).style({
+        UIColumn(...BIRTHDAY_SIGNATURE.split("\n").map((l, i) => Paragraph(l, i + 5, SCENE7_DICTIONARY, 17, "center"))).style({
             position: "absolute", top: 320, left: 60, right: 60, bgColor: "#ffffffd2", borderRadius: 16, p: 12, overflow: "visible",
             display: () => (page.value === 5 ? "flex" : "none"),
         }),
@@ -369,82 +498,7 @@ export const makeRoom = () =>
                 bgColor: "#c9a7ff", $pressed: { opacity: 0.8 },
                 display: () => (nextShown.value ? "flex" : "none"),
             })
-            .onClick(() => {
-                tip.value = ""
-                nextShown.value = false
-                if (page.value === 0) {
-                    gen++
-                    voice.stop()
-                    happy.value = false
-                    page.value = 1
-                    startCat()
-                } else if (page.value === 1) {
-                    voice2.stop()
-                    happy.value = false
-                    page.value = 2
-                    setTimeout(() => {
-                        if (page.value !== 2) return
-                        voice3.time = 0
-                        voice3.play()
-                    }, 500)
-                    setTimeout(() => { if (page.value === 2) nextShown.value = true }, 2000)
-                } else if (page.value === 2) {
-                    voice3.stop()
-                    page.value = 3
-                    setTimeout(() => {
-                        if (page.value !== 3) return
-                        voice4.time = 0
-                        voice4.play()
-                    }, 500)
-                    setTimeout(() => { if (page.value === 3) nextShown.value = true }, 2000)
-                } else if (page.value === 3) {
-                    voice4.stop()
-                    page.value = 4
-                    setTimeout(() => {
-                        if (page.value !== 4) return
-                        voice5.time = 0
-                        voice5.play()
-                    }, 500)
-                    setTimeout(() => { if (page.value === 4) nextShown.value = true }, 2000)
-                } else if (page.value === 4) {
-                    voice5.stop()
-                    page.value = 5
-                    setTimeout(() => {
-                        if (page.value !== 5) return
-                        voice7.time = 0
-                        voice7.play()
-                    }, 500)
-                    setTimeout(() => { if (page.value === 5) nextShown.value = true }, 2000)
-                } else if (page.value === 5) {
-                    voice7.stop()
-                    page.value = 6
-                    setTimeout(() => {
-                        if (page.value !== 6) return
-                        voice6.time = 0
-                        voice6.play()
-                    }, 500)
-                    setTimeout(() => { if (page.value === 6) nextShown.value = true }, 2000)
-                } else if (page.value === 6) {
-                    voice6.stop()
-                    page.value = 7
-                    setTimeout(() => {
-                        if (page.value !== 7) return
-                        voice8.time = 0
-                        voice8.play()
-                    }, 500)
-                    setTimeout(() => { if (page.value === 7) nextShown.value = true }, 2000)
-                } else if (page.value === 7) {
-                    voice8.stop()
-                    page.value = 8
-                    setTimeout(() => { playPlane(0) }, 500)
-                } else if (page.value === 8) {
-                    stopPlane()
-                    page.value = 9
-                    choicesShown.value = false
-                    startPlaneEffects()
-                    setTimeout(() => { playCrash(0) }, 500)
-                }
-            }),
+            .onClick(() => goNext()),
         UIRow(
             UIButton(UIText("In the sea").style({ color: "#1a1028", fontSize: 16, fontWeight: 700 }))
                 .named("sea").onClick(() => goSea())
