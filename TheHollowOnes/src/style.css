@@ -1,0 +1,83 @@
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;600;700&display=swap');
+
+:root {
+  color-scheme: dark;
+  font-family: 'Manrope', system-ui, sans-serif;
+  background: #05070a;
+  color: #e9e4d8;
+  --ink: #05070a;
+  --bone: #e9e4d8;
+  --ember: #c9a7ff;
+  --moss: #9b84b8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 42%, #1b1526 0, #0e0a16 45%, #050308 100%);
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+body {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+}
+
+.game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+canvas {
+  display: block;
+  width: min(100vw, calc(100dvh * 9 / 19.5));
+  height: min(100dvh, calc(100vw * 19.5 / 9));
+  aspect-ratio: 9 / 19.5;
+  background: #07050c;
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    0 40px 120px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(201, 167, 255, 0.06) inset;
+  cursor: default;
+  touch-action: none;
+}
+
+@media (min-width: 700px) {
+  canvas {
+    border: 1px solid rgba(233, 228, 216, 0.12);
+    border-radius: 18px;
+  }
+}
+
+.orient-hint {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  place-items: center;
+  padding: 24px;
+  background: rgba(7, 5, 12, 0.9);
+  color: var(--bone);
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .orient-hint { display: grid; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}

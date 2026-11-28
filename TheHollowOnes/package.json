@@ -1,0 +1,17 @@
+{
+  "name": "the-hollow-ones",
+  "private": true,
+  "version": "0.5.0",
+  "type": "module",
+  "description": "Mobile-first visual novel intro for The Hollow Ones.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0"
+  }
+}

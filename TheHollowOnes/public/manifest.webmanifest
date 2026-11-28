@@ -1,0 +1,17 @@
+{
+  "name": "The Hollow Ones",
+  "short_name": "Hollow Ones",
+  "description": "Atmospheric story about light in the dark.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07050c",
+  "theme_color": "#07050c",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
