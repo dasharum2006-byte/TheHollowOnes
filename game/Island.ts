@@ -332,6 +332,7 @@ export function startPlaygroundPage() {
 
 const hoofs = new AudioPlayer(asset("/audio/horse_gallop.wav"))
 hoofs.volume = 0.25
+hoofs.ungated = true                // топот лошади — эффект, не ждёт кнопку звука
 let hoofTimer: ReturnType<typeof setTimeout> | null = null
 
 export function startIslandIntro() {

@@ -97,6 +97,7 @@ let purrStopTimer: ReturnType<typeof setTimeout> | null = null
 let purrHold = false
 let catDragged = false
 const purrSound = new LazyAudio(asset("/audio/cat_purr.wav"))
+purrSound.ungated = true            // мурчание — фоновый звук, круглой кнопкой не блокируется
 const stopPurr = () => {
     purrSound.stop()
     if (purrTimer !== null) { clearInterval(purrTimer); purrTimer = null }

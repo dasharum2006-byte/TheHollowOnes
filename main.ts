@@ -1,3 +1,4 @@
+import "./game/boot"                 // первым: постер меню грузится раньше остальных картинок
 import { BACKGROUND, SCREEN_W, SCREEN_H } from "./game/config"
 import { createBackdrop } from "./world/Backdrop"
 import { makeHud, started } from "./game/hud"

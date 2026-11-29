@@ -55,6 +55,7 @@ const fallBookImage = UIImage(BOOK_FRAMES[0]).style({
 BOOK_FRAMES.forEach((src) => { preloadImage(src, { width: 160, height: 160 }).catch(() => {}) })
 effect(() => { if (bookFrame.value >= 0) fallBookImage.src = BOOK_FRAMES[bookFrame.value] ?? BOOK_FRAMES[0] })
 const bookDropSound = new LazyAudio(asset("/audio/book_drop.wav"))
+bookDropSound.ungated = true        // звук падения книги — эффект, не озвучка
 const bookBought = signal(false)
 const buyMessage = signal("")
 const bagOpen = signal(false)
@@ -111,15 +112,19 @@ export const exitBookStore = () => {
 const abs = (w: number, h: number) => ({ position: "absolute" as const, width: w, height: h })
 
 // Здание в городе (нажми — зайдёшь внутрь). Пока без картинки bookshop.png: она не прикрепилась.
+// Кнопка входа — только нижняя часть фасада: раньше она была во всю высоту здания
+// и невидимо накрывала кнопку рюкзака в правом верхнем углу.
+const DOOR_CLICK_H = 300
+
 export const makeBookshopDoor = () =>
     UIWidget(
         // картинка здания рисуется в City.ts (за Евой), здесь только невидимая кнопка входа
         UIButton()
             .named("bookshop-door")
             .style({
-                width: BOOK_W, height: BOOK_H,
+                width: BOOK_W, height: DOOR_CLICK_H,
                 left: () => BOOK_LEFT - camX.value,
-                top: BASE_Y + B_DROP_PX - BOOK_H,
+                top: BASE_Y + B_DROP_PX - DOOR_CLICK_H,
             })
             .onClick(() => enterBookStore()),
     ).style({

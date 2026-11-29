@@ -15,6 +15,7 @@ import { LazyAudio } from "./voice"
 
 const growl = new LazyAudio(asset("/audio/monster_growl.wav"))
 growl.volume = 0.6
+growl.ungated = true                // рык монстров — фоновый звук, не ждёт кнопку звука
 let growlTimer: ReturnType<typeof setInterval> | null = null
 
 const SCREEN_W = 390

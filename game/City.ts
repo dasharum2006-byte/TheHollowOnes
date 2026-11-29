@@ -317,14 +317,20 @@ function tick() {
     }
     camX.value = clamp(evaX.peek() - SCREEN_W * 0.35, 0, WORLD_W - SCREEN_W)
 
-    // сквозь прохожую не проходим: упираемся и обходим её сбоку
-    const evaL = evaX.peek() - EVA_W / 2
-    const evaR = evaX.peek() + EVA_W / 2
-    const wL = womanX.peek()
-    const wR = wL + WOMAN_W
-    if (evaR > wL && evaL < wR) {
-        const side = evaX.peek() < wL + WOMAN_W / 2 ? wL - EVA_W / 2 : wR + EVA_W / 2
-        evaX.value = clamp(side, EVA_W / 2, WORLD_W - EVA_W / 2)
+    // сквозь прохожую не проходим: узкие хитбоксы у ног и только когда стоим на её линии,
+    // иначе её огромный спрайт превращается в невидимую стену через всю улицу
+    const DEPTH = 46          // насколько близко по глубине должны стоять
+    const EVA_HALF = 24       // полуширина Евы у ног
+    const WOMAN_HALF = 40     // полуширина прохожей у ног
+    if (Math.abs(evaY.peek() - WOMAN_FEET) < DEPTH) {
+        const ex = evaX.peek()
+        const wx = womanX.peek() + WOMAN_W / 2
+        const overlap = EVA_HALF + WOMAN_HALF - Math.abs(ex - wx)
+        if (overlap > 0) {
+            // мягко выталкиваем в сторону, а не телепортируем — так можно обойти
+            const dir = ex <= wx ? -1 : 1
+            evaX.value = clamp(ex + dir * Math.min(overlap, 8), EVA_W / 2, WORLD_W - EVA_W / 2)
+        }
     }
 
     // прохожая
