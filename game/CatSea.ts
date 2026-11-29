@@ -3,6 +3,7 @@
 
 import { startPlaygroundPage } from "./Island"
 import { DevSkipButton } from "./devSkip"
+import { LazyAudio } from "./voice"
 
 const GAME_W = 390
 const GAME_H = 844
@@ -40,6 +41,20 @@ const DEBUG_HITBOX = false           // поставь true, чтобы увид
 const waiting = signal(true)
 
 export const catSeaShown = signal(false)
+
+// Фоновая музыка игры: громкость 0.7 (на 30% тише)
+const music = new LazyAudio(asset("/audio/island_arrivals.mp3"))
+music.ungated = true
+music.loop = true
+music.volume = 0.7
+effect(() => {
+    if (catSeaShown.value) {
+        music.time = 0
+        music.play()
+    } else {
+        music.stop()
+    }
+})
 
 const playerX = signal((GAME_W - PLAYER_W) / 2)
 const hearts = signal(3)

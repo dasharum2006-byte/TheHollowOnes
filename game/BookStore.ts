@@ -1,6 +1,8 @@
 // Книжный магазин: вход — здание в конце города, выход — кнопка слева вверху.
 import { LazyAudio } from "./voice"
-import { cityShown, cityUiOpen, camX, BOOK_LEFT, BOOK_W, BOOK_H, BASE_Y, buyFairyTale, startMonsterEvent, addBook, ownedBooks } from "./City"
+import { started } from "./hud"
+import { strangeBookShown } from "./StrangeBook"
+import { cityShown, cityUiOpen, camX, BOOK_LEFT, BOOK_W, BOOK_H, BASE_Y, B_DROP_PX, buyFairyTale, startMonsterEvent, addBook, ownedBooks, type OwnedBook } from "./City"
 
 const SCREEN_W = 390
 const SCREEN_H = 844
@@ -48,18 +50,21 @@ const BOOK_FRAME_MS = 90
 const bookFrame = signal(-1)          // -1: книги не видно
 const fallBookImage = UIImage(BOOK_FRAMES[0]).style({
     position: "absolute", left: 115, top: 560, width: 160, height: 160, objectFit: "contain",
-    display: () => (bookFrame.value >= 0 ? "flex" : "none"),
+    display: () => (bookFrame.value >= 0 && !ownedBooks.value.includes("legends") ? "flex" : "none"),
 })
 BOOK_FRAMES.forEach((src) => { preloadImage(src, { width: 160, height: 160 }).catch(() => {}) })
 effect(() => { if (bookFrame.value >= 0) fallBookImage.src = BOOK_FRAMES[bookFrame.value] ?? BOOK_FRAMES[0] })
+const bookDropSound = new LazyAudio(asset("/audio/book_drop.wav"))
 const bookBought = signal(false)
 const buyMessage = signal("")
+const bagOpen = signal(false)
 let bookDelayTimer: ReturnType<typeof setTimeout> | null = null
 let bookAnimTimer: ReturnType<typeof setInterval> | null = null
 
 const stopBookFall = () => {
     if (bookDelayTimer !== null) { clearTimeout(bookDelayTimer); bookDelayTimer = null }
     if (bookAnimTimer !== null) { clearInterval(bookAnimTimer); bookAnimTimer = null }
+    bookDropSound.stop()
     bookFrame.value = -1
 }
 
@@ -74,6 +79,7 @@ const startBookFall = () => {
                 return
             }
             bookFrame.value = bookFrame.peek() + 1
+            if (bookFrame.peek() === BOOK_FRAMES.length - 1) bookDropSound.play()
         }, BOOK_FRAME_MS)
     }, BOOK_DELAY)
 }
@@ -82,6 +88,7 @@ export const enterBookStore = () => {
     stopBookFall()
     bookBought.value = false
     buyMessage.value = ""
+    bagOpen.value = false
     promptOn.value = false
     cityShown.value = false
     evaX.value = SCREEN_W / 2
@@ -110,9 +117,9 @@ export const makeBookshopDoor = () =>
         UIButton()
             .named("bookshop-door")
             .style({
-                width: BOOK_W, height: 400,
+                width: BOOK_W, height: BOOK_H,
                 left: () => BOOK_LEFT - camX.value,
-                top: BASE_Y - 400,
+                top: BASE_Y + B_DROP_PX - BOOK_H,
             })
             .onClick(() => enterBookStore()),
     ).style({
@@ -309,7 +316,6 @@ const makeBookScene = () =>
                     buyMessage.value = ""
                     bookBought.value = true
                     addBook("fairyTales")
-                    addBook("legends")
                     startBookFall()
                     buyFairyTale()
                 }),
@@ -319,7 +325,7 @@ const makeBookScene = () =>
                 }),
             ).style({ gap: 12 }),
         ).style({
-            position: "absolute", left: 24, right: 24, bottom: 40, p: 18, gap: 14, borderRadius: 22, bgColor: "#ffffffee",
+            position: "absolute", left: 24, right: 84, bottom: 32, p: 18, gap: 14, borderRadius: 22, bgColor: "#ffffffee",
             display: () => (promptOn.value ? "flex" : "none"),
         }),
         UIColumn(
@@ -350,29 +356,150 @@ const makeBookScene = () =>
         }),
     ).style({ ...fullBox })
 
+const REMINDER_LINES = [
+    "TheHollowOnes/public/images/book_assets(1)/book/lines_a.png",
+    "TheHollowOnes/public/images/book_assets(1)/book/lines_b.png",
+]
+const reminderVisible = signal(false)
+const reminderLine = signal(0)
+const reminderImage = UIImage(REMINDER_LINES[0]).style({
+    position: "absolute", top: 0, left: 0, right: 0, bottom: 0, objectFit: "cover",
+})
+REMINDER_LINES.forEach((src) => { preloadImage(src, { width: 390, height: 844 }).catch(() => {}) })
+effect(() => { reminderImage.src = REMINDER_LINES[reminderLine.value % 2] ?? REMINDER_LINES[0] })
+
+// TODO: сюда вставить голос "Возьми ту книгу"
+const reminderVoice: LazyAudio | null = null
+let reminderInterval: ReturnType<typeof setInterval> | null = null
+let reminderLineTimer: ReturnType<typeof setInterval> | null = null
+let reminderHideTimer: ReturnType<typeof setTimeout> | null = null
+
+const stopReminder = () => {
+    if (reminderInterval !== null) { clearInterval(reminderInterval); reminderInterval = null }
+    if (reminderLineTimer !== null) { clearInterval(reminderLineTimer); reminderLineTimer = null }
+    if (reminderHideTimer !== null) { clearTimeout(reminderHideTimer); reminderHideTimer = null }
+    reminderVisible.value = false
+}
+
+const showReminder = () => {
+    reminderVisible.value = true
+    reminderLine.value = 0
+    reminderVoice?.play()
+    if (reminderLineTimer !== null) clearInterval(reminderLineTimer)
+    reminderLineTimer = setInterval(() => { reminderLine.value += 1 }, 250)
+    if (reminderHideTimer !== null) clearTimeout(reminderHideTimer)
+    reminderHideTimer = setTimeout(() => {
+        reminderVisible.value = false
+        if (reminderLineTimer !== null) { clearInterval(reminderLineTimer); reminderLineTimer = null }
+        reminderHideTimer = null
+    }, 2200)
+}
+
+effect(() => {
+    const active = started.value && !bookShown.value && !strangeBookShown.value &&
+        ownedBooks.value.includes("fairyTales") && !ownedBooks.value.includes("legends")
+    stopReminder()
+    if (active) reminderInterval = setInterval(showReminder, 5000)
+})
+
+export const makeBookReminder = () =>
+    UIWidget(
+        UIColumn().style({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, bgColor: "#000000" }),
+        reminderImage,
+        UIText("Take that book.").style({
+            position: "absolute", left: 30, right: 30, bottom: 120, textAlign: "center",
+            color: "#ffffff", fontSize: 24, fontWeight: 700,
+        }),
+    ).style({
+        top: 0, left: 0, right: 0, bottom: 0,
+        display: () => (reminderVisible.value ? "flex" : "none"),
+    })
+
+const BAG_ICONS: Record<OwnedBook, string> = {
+    fairyTales: "TheHollowOnes/public/images/FairyTales.png",
+    legends: "TheHollowOnes/public/images/book_fall_frames/book_12.png",
+}
+const BagSlot = (i: number) => {
+    const isPhone = i === 0
+    const book: OwnedBook | null = i === 1 ? "fairyTales" : i === 2 ? "legends" : null
+    return UIColumn(() => {
+        if (isPhone) return [UIImage(assetIcon("tabler:device-mobile")).style({ width: 52, height: 52, tintColor: "#2b2b33" })]
+        if (book && ownedBooks.value.includes(book)) return [UIImage(BAG_ICONS[book]).style({ width: 72, height: 92, objectFit: "contain" })]
+        return []
+    }).style({
+        width: 104, height: 104, borderRadius: 18, bgColor: "#eeeef3",
+        justifyContent: "center", alignItems: "center",
+    })
+}
+const BagRow = (a: number, b: number, c: number) =>
+    UIRow(BagSlot(a), BagSlot(b), BagSlot(c)).style({ gap: 14, width: "100%", justifyContent: "space-evenly" })
+
 export const makeBookStore = () =>
     UIWidget(
-        UIImage("TheHollowOnes/public/images/Bookstore1.png").style({ ...abs(SCREEN_W, SCREEN_H), left: 0, top: 0, objectFit: "cover" }),
+        UIImage("TheHollowOnes/public/images/Bookstore1.png").style({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, objectFit: "cover" }),
         UIButton(UIImage("TheHollowOnes/public/images/FairyTales.png").style({
-            width: 114, height: 184, objectFit: "fill",
+            width: 109, height: 179, objectFit: "fill",
         }))
             .named("fairy-tales-book")
             .style({
-                position: "absolute", left: 180.5, top: 380, width: 114, height: 184,
+                position: "absolute", left: 183, top: 380, width: 109, height: 179,
                 zIndex: 3, $pressed: { opacity: 0.8 },
                 display: () => (ownedBooks.value.includes("fairyTales") ? "none" : "flex"),
             })
             .onClick(() => { if (!bookBought.value) { buyMessage.value = ""; promptOn.value = true } }),
         fallBookImage,
+        UIButton()
+            .named("legends-book")
+            .style({
+                position: "absolute", left: 115, top: 560, width: 160, height: 160, zIndex: 6,
+                display: () => (bookFrame.value >= BOOK_FRAMES.length - 1 && !ownedBooks.value.includes("legends") ? "flex" : "none"),
+                $pressed: { opacity: 0.65 },
+            })
+            .onClick(() => {
+                addBook("legends")
+                startBookCutscene()
+            }),
         UIButton(UIText("← Выход").style({ color: "#ffffff", fontSize: 16, fontWeight: 700 }))
             .named("book-exit")
             .style({ position: "absolute", top: 50, left: 16, height: 40, px: 14, borderRadius: 20, bgColor: "#000000aa", $pressed: { opacity: 0.8 } })
             .onClick(() => exitBookStore()),
         UIText(() => buyMessage.value).style({
-            position: "absolute", left: 24, right: 24, bottom: 36,
+            position: "absolute", left: 24, right: 84, bottom: 32,
             textAlign: "center", color: "#1f1f22", fontSize: 18, fontWeight: 700,
             bgColor: "#ffffffee", borderRadius: 16, p: 14, zIndex: 25,
             display: () => (buyMessage.value ? "flex" : "none"),
+        }),
+        UIButton(UIImage(assetIcon("tabler:backpack")).style({ width: 26, height: 26, tintColor: "#2b2b33" }))
+            .named("book-backpack")
+            .style({
+                position: "absolute", top: 50, right: 16, width: 44, height: 44, borderRadius: 22,
+                bgColor: "#ffffffd9", justifyContent: "center", alignItems: "center", zIndex: 30,
+                $pressed: { opacity: 0.7 },
+            })
+            .onClick(() => { bagOpen.value = true }),
+        UIColumn(
+            UIButton().style({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }),
+            UIButton(
+                UIRow(
+                    UIImage(assetIcon("tabler:arrow-left")).style({ width: 24, height: 24, tintColor: "#2b2b33" }),
+                    UIText("Назад").style({ color: "#2b2b33", fontSize: 16, fontWeight: 700 }),
+                ).style({ gap: 6, alignItems: "center" }),
+            )
+                .style({
+                    position: "absolute", top: 50, left: 16, height: 40, px: 14,
+                    borderRadius: 20, zIndex: 2, $pressed: { opacity: 0.7 },
+                })
+                .onClick(() => { bagOpen.value = false }),
+            UIText("Рюкзак").style({
+                position: "absolute", top: 56, left: 0, right: 0, textAlign: "center",
+                color: "#2b2b33", fontSize: 20, fontWeight: 700,
+            }),
+            UIColumn(BagRow(0, 1, 2), BagRow(3, 4, 5)).style({
+                position: "absolute", left: 0, right: 0, top: 130, gap: 14, alignItems: "center",
+            }),
+        ).style({
+            position: "absolute", top: 0, left: 0, right: 0, bottom: 0, bgColor: "#ffffff",
+            zIndex: 60, display: () => (bagOpen.value ? "flex" : "none"),
         }),
         makeBookScene(),
     ).style({

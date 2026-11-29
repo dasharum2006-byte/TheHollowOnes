@@ -1,4 +1,4 @@
-import { audioMode, audioUnlocked } from "./audioGate"
+import { audioMode } from "./audioGate"
 
 export const started = signal(false)
 export const introVoice = new AudioPlayer(asset("/audio/i12.mp3"))
@@ -7,7 +7,6 @@ const audioPromptOpen = signal(false)
 
 const chooseAudio = (mode: "auto" | "manual") => {
     audioMode.value = mode
-    audioUnlocked.value = mode === "auto"
     audioPromptOpen.value = false
     started.value = true
     introVoice.play()

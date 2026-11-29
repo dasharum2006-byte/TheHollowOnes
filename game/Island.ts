@@ -28,7 +28,7 @@ const APPLE_MULT = 1.6               // во сколько раз быстре�
 const APPLE_TIME = 2.0               // сколько секунд длится ускорение
 // Если есть картинка яблока, укажи путь, например "TheHollowOnes/public/images/apple.png".
 // Если null, яблоко нарисуется кодом (красный круг с листиком).
-const APPLE_IMAGE: string | null = "images/apple.png"
+const APPLE_IMAGE: string | null = "TheHollowOnes/public/images/apple.png"
 
 // ---------- ХИТБОКС ----------
 // Хитбокс уже и короче картинки: не цепляется хвост лошади и пустые углы картинки.
@@ -69,10 +69,24 @@ const FinishLine = () =>
 
 const playerX = signal((GAME_W - PLAYER_W) / 2)
 const hearts = signal(3)
+const gameRunning = signal(false)
+
+// Музыка игры: громкость 0.7 (на 30% тише), играет, пока идёт игра
+const gameMusic = new AudioPlayer(asset("/audio/dusty_trail_dash.mp3"))
+gameMusic.loop = true
+gameMusic.volume = 0.7
+gameMusic.ungated = true
+effect(() => {
+    if (gameRunning.value && islandShown.value) {
+        gameMusic.time = 0
+        gameMusic.play()
+    } else {
+        gameMusic.stop()
+    }
+})
 const progress = signal(0)
 const groundY = signal(0)
 const playerOpacity = signal(1)
-const gameRunning = signal(false)
 const gameWon = signal(false)
 const boosting = signal(false)
 
@@ -275,9 +289,15 @@ export const IslandTap = (label: string) =>
 const introShown = signal(false)
 const introDone = signal(false)
 const itip = signal("")
+const itipText = signal("")
+const setTip = (id: string, text: string) => {
+    if (itip.value === id) { itip.value = ""; itipText.value = ""; return }
+    itip.value = id
+    itipText.value = text
+    setTimeout(() => { if (itip.value === id) { itip.value = ""; itipText.value = "" } }, 2500)
+}
 const ISLAND_BODY = [
-    "The plane landed safely on the island. The island's native people helped the passengers and offered to guide us to the nearest city.",
-    "They even gave us horses!",
+    "The plane landed safely on the island. The island's native people helped the passengers and offered to guide us to the nearest city. They even gave us horses!",
     "Cat: Eva! Do you know how to ride a horse?",
     "Eva: Of course!",
     "Cat: Great! Because I don't!",
@@ -310,10 +330,18 @@ export function startPlaygroundPage() {
     playgroundShown.value = true
 }
 
+const hoofs = new AudioPlayer(asset("/audio/horse_gallop.wav"))
+hoofs.volume = 0.25
+let hoofTimer: ReturnType<typeof setTimeout> | null = null
+
 export function startIslandIntro() {
     islVoices.forEach((v) => v.stop())
+    hoofs.stop()
+    if (hoofTimer !== null) clearTimeout(hoofTimer)
+    hoofTimer = setTimeout(() => { if (introShown.peek()) hoofs.play() }, 3000)
     islIdx = -1
     itip.value = ""
+    itipText.value = ""
     introDone.value = false
     introShown.value = true
     playIsl(0)
@@ -344,46 +372,34 @@ const IslParagraph = (
     key: string = "isl",
     center: boolean = false,
 ) => {
-    const L = fs + 5
-    const items: any[] = []
+    const L = Math.round(fs * 1.45)
+    const parts: (string | UIText)[] = []
     const speakerMatch = text.match(/^([A-Z][A-Za-z]+):\s*/)
     const speaker = speakerMatch?.[1]
     const body = speaker && speakerMatch ? text.slice(speakerMatch[0].length) : text
     if (speaker) {
-        items.push(UIText(`${speaker}: `).style({ color: "#000000", fontSize: fs, lineHeight: L, height: L, fontWeight: 700 }))
+        // имя говорящего жирным, но в том же текстовом потоке — без отдельного абзаца
+        parts.push(UIText(`${speaker}: `).style({ fontSize: fs, lineHeight: L, fontWeight: 700, color: "#000000" }))
     }
     body.split(paraRe(dict)).forEach((part, i) => {
         if (!part) return
         if (i % 2 === 1) {
             const id = `${key}-${pi}-${i}`
-            items.push(
-                UIColumn(
-                    UIButton(UIText(part).style({ fontSize: fs, lineHeight: L, height: L, textDecoration: "underline", color: () => (itip.value === id ? "#8a4fff" : "#333333") }))
-                        .style({ height: L, $pressed: { opacity: 0.6 } })
-                        .onClick(() => {
-                            if (itip.value === id) { itip.value = ""; return }
-                            itip.value = id
-                            setTimeout(() => { if (itip.value === id) itip.value = "" }, 2000)
-                        }),
-                    UIRow(
-                        UIText(paraLookup(dict, part)).style({
-                            flexShrink: 0, color: "#8a4fff", fontSize: fs, fontWeight: 700, textAlign: "center",
-                            bgColor: "#ffffffe3", borderRadius: 10, px: 6, py: 4,
-                        }),
-                    ).style({
-                        position: "absolute", left: -140, right: -140, bottom: L + 4,
-                        justifyContent: "center", alignItems: "center", overflow: "visible",
-                        display: () => (itip.value === id ? "flex" : "none"),
-                    }),
-                ).style({ overflow: "visible" }),
+            const tr = paraLookup(dict, part)
+            parts.push(
+                UIText(part).style({
+                    fontSize: fs, lineHeight: L, textDecoration: "underline",
+                    color: () => (itip.value === id ? "#8a4fff" : "#333333"),
+                }).onClick(() => setTip(id, tr)),
             )
         } else {
-            part.split(/(\s+)/).forEach((w) => {
-                if (w.trim()) items.push(UIText(w.trim()).style({ color: "#000000", fontSize: fs, lineHeight: L, height: L }))
-            })
+            parts.push(part)
         }
     })
-    return UIRow(items).style({ flexWrap: "wrap", alignItems: "flex-start", overflow: "visible", gap: 4, justifyContent: center ? "center" : "flex-start", width: "100%" })
+    return UIText(parts).style({
+        fontSize: fs, lineHeight: L, color: "#000000", width: "100%", textWrap: "pretty",
+        textAlign: center ? "center" : "left",
+    })
 }
 
 export const makeIslandIntro = () =>
@@ -396,29 +412,38 @@ export const makeIslandIntro = () =>
         ).style({
             position: "absolute", left: 16, right: 16, top: 425, height: 300, bgColor: "#ffffff", borderRadius: 18,
         }),
+        // подсказка-перевод для подчёркнутого слова
+        UIText(() => itipText.value).style({
+            position: "absolute", left: 24, right: 24, top: 336, textAlign: "center",
+            color: "#8a4fff", fontSize: 16, fontWeight: 700, bgColor: "#fffffff2",
+            borderRadius: 12, py: 6, px: 10, zIndex: 20,
+            display: () => (itipText.value ? "flex" : "none"),
+        }).onClick(() => { itip.value = ""; itipText.value = "" }),
         UIButton(UIText("Назад").style({ color: "#1f1f22", fontSize: 14, fontWeight: 700 }))
             .named("island-intro-back")
             .style({
-                position: "absolute", left: 24, bottom: 40, width: 80, height: 52, borderRadius: 26,
+                position: "absolute", left: 24, bottom: 32, width: 80, height: 52, borderRadius: 26,
                 bgColor: "#a9adb3", $pressed: { opacity: 0.7 },
             })
             .onClick(() => {
                 islVoices.forEach((v) => v.stop())
                 islIdx = -1
                 itip.value = ""
+                itipText.value = ""
                 introDone.value = false
                 introShown.value = false
             }),
         UIButton(UIText("Далее").style({ color: "#1f1f22", fontSize: 20, fontWeight: 700 }))
             .named("island-intro-next")
             .style({
-                position: "absolute", left: 112, right: 24, bottom: 40, height: 52, borderRadius: 26, bgColor: "#a9adb3",
+                position: "absolute", left: 112, right: 84, bottom: 32, height: 52, borderRadius: 26, bgColor: "#a9adb3",
                 $pressed: { opacity: 0.8 }, display: () => (introDone.value ? "flex" : "none"),
             })
             .onClick(() => {
                 islIdx = -1
                 islVoices.forEach((v) => v.stop())
                 itip.value = ""
+                itipText.value = ""
                 introShown.value = false
                 startIsland()
             }),
@@ -426,6 +451,7 @@ export const makeIslandIntro = () =>
             islVoices.forEach((v) => v.stop())
             islIdx = -1
             itip.value = ""
+            itipText.value = ""
             introShown.value = false
             startIsland()
         }),
@@ -473,7 +499,7 @@ export const makePlayground = () =>
         ).style({ position: "absolute", left: 16, right: 16, top: 425, p: 14, bgColor: "#ffffff", borderRadius: 18 }),
         UIColumn(
             ChoiceButton("Eva is going for a walk", "choice-walk").onClick(() => { playgroundShown.value = false; startCity() }),
-        ).style({ position: "absolute", left: 40, right: 40, bottom: 40, gap: 12 }),
+        ).style({ position: "absolute", left: 40, right: 84, bottom: 32, gap: 12 }),
             DevSkipButton(() => {
             playgroundShown.value = false
             startCity()
@@ -554,6 +580,7 @@ export const makeIsland = () =>
                     islVoices.forEach((v) => v.stop())
                     islIdx = -1
                     itip.value = ""
+                    itipText.value = ""
                     islandShown.value = false
                     introShown.value = true
                     introDone.value = true

@@ -7,8 +7,9 @@ import { makeRoom, makeSea } from "./game/room"
 import { makeCatSea } from "./game/CatSea"
 import { makeCity, camX, cityShown } from "./game/City"
 import { makeMist } from "./game/Mist"
-import { makeBookshopDoor, makeBookStore } from "./game/BookStore"
+import { makeBookshopDoor, makeBookStore, makeBookReminder } from "./game/BookStore"
 import { makeStrangeBook } from "./game/StrangeBook"
+import { makePark } from "./game/Park"
 import { makeIsland, makeIslandIntro, makePlayground } from "./game/Island"
 
 installAudioGate()
@@ -21,5 +22,5 @@ scene.add(backdrop)
 
 effect(() => { backdrop.visible = !started.value })
 
-scene.widgets(makeRoom(), makeSea(), makeCatSea(), makeIslandIntro(), makeIsland(), makePlayground(), makeCity(), makeMist(() => camX.value, () => cityShown.value), makeBookshopDoor(), makeBookStore(), makeStrangeBook(), makeAudioButton(), makeHud())
+scene.widgets(makeRoom(), makeSea(), makeCatSea(), makeIslandIntro(), makeIsland(), makePlayground(), makeCity(), makeMist(() => camX.value, () => cityShown.value), makeBookshopDoor(), makeBookStore(), makePark(), makeBookReminder(), makeAudioButton(), makeStrangeBook(), makeHud())
 scene.open()

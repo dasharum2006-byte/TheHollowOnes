@@ -7,7 +7,8 @@
    import { DOLPHIN_GAME_BODY, DOLPHIN_GAME_DICTIONARY } from "./config"                                          
    import { startCatSea } from "./CatSea"                                                                         
    import { startIslandIntro } from "./Island"
-import { DevSkipButton } from "./devSkip"                                                                           
+import { DevSkipButton } from "./devSkip"
+import { LazyAudio } from "./voice"                                                                           
                                                                                                                   
    const happy = signal(false)                                                                                    
    const nextShown = signal(false)                                                                                
@@ -95,7 +96,9 @@ let purrTimer: ReturnType<typeof setInterval> | null = null
 let purrStopTimer: ReturnType<typeof setTimeout> | null = null
 let purrHold = false
 let catDragged = false
+const purrSound = new LazyAudio(asset("/audio/cat_purr.wav"))
 const stopPurr = () => {
+    purrSound.stop()
     if (purrTimer !== null) { clearInterval(purrTimer); purrTimer = null }
     if (purrStopTimer !== null) { clearTimeout(purrStopTimer); purrStopTimer = null }
     purrHold = false
@@ -109,6 +112,7 @@ const startPurr = (hold: boolean) => {
     if (purrTimer !== null) return
     purrActive.value = true
     purrFrame.value = 0
+    purrSound.play()
     purrTimer = setInterval(() => {
         const next = purrFrame.value + 1
         if (next < PURR_FRAMES.length) {
@@ -795,7 +799,7 @@ export const makeSea = () =>
                 }),
                                                                                                                           
            ).style({                                                                                              
-               position: "absolute", bottom: 32, left: 16, right: 16, gap: 12,                                    
+               position: "absolute", bottom: 32, left: 16, right: 84, gap: 12,                                    
                display: () => (choicesShown.value ? "flex" : "none"),                                             
            }),                                                                                                    
                DevSkipButton(() => {

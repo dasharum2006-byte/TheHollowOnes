@@ -1,5 +1,7 @@
 // Город: лента фона, здания, Ева, прохожая, землетрясение, дымка, монстры и рюкзак с чатом.
-import { startMist, stopMist } from "./Mist"
+import { startMist, stopMist, poofAt } from "./Mist"
+import { strangeBookShown } from "./StrangeBook"
+import { startPark } from "./Park"
 import { MOM_DICTIONARY } from "./config"
 
 const SCREEN_W = 390
@@ -8,46 +10,85 @@ const GREEN = "#3ddc84"
 const GREEN_SOFT = "#b8f2cf"
 
 // ---------- МИР ----------
-const LANE_TOP = 506
-export const BASE_Y = LANE_TOP + 30          // здания опущены на 30px ниже линии тротуара
-const EVA_W = 180
-const EVA_H = 300
+const Z = 1
+const B_Z = 2            // здания: картинка крупнее в 2 раза
+const B_DROP = 30        // здания опущены вниз (было 20 + ещё 10)
+const FENCE_Z = 2.6      // забор между домами: в 2 раза крупнее прежнего (+30%)
+const FENCE_LIFT = 20    // сам забор поднят на 20px вверх
+const GATE_FENCE_Z = 1.3 // большой забор у книжного: +30%
+const WOMAN_Z = 2        // прохожая: крупнее в 2 раза
+export const B_SCALE = B_Z
+export const B_DROP_PX = B_DROP
+export const BASE_Y = 536
+const LANE_TOP = BASE_Y - 24
+const EVA_W = Math.round(130 * Z)
+const EVA_H = Math.round(240 * Z)
 const EVA_MIN_FEET = 640
 const EVA_MAX_FEET = SCREEN_H - 40
+const EVA_WALK_RIGHT = [
+    "TheHollowOnes/public/images/eva_walk/right_1.png",
+    "TheHollowOnes/public/images/eva_walk/right_2.png",
+    "TheHollowOnes/public/images/eva_walk/right_3.png",
+    "TheHollowOnes/public/images/eva_walk/right_4.png",
+    "TheHollowOnes/public/images/eva_walk/right_5.png",
+    "TheHollowOnes/public/images/eva_walk/right_6.png",
+    "TheHollowOnes/public/images/eva_walk/right_7.png",
+    "TheHollowOnes/public/images/eva_walk/right_8.png",
+]
+const EVA_WALK_LEFT = [
+    "TheHollowOnes/public/images/eva_walk/left_1.png",
+    "TheHollowOnes/public/images/eva_walk/left_2.png",
+    "TheHollowOnes/public/images/eva_walk/left_3.png",
+    "TheHollowOnes/public/images/eva_walk/left_4.png",
+    "TheHollowOnes/public/images/eva_walk/left_5.png",
+    "TheHollowOnes/public/images/eva_walk/left_6.png",
+    "TheHollowOnes/public/images/eva_walk/left_7.png",
+    "TheHollowOnes/public/images/eva_walk/left_8.png",
+]
 const TILE_W = 1688
-const BG_SCALE = 1
-const BG_W = TILE_W * BG_SCALE
-const BG_H = SCREEN_H * BG_SCALE
-const BG_TOP = 0
-const house = { w: 985, h: 900 }          // магазины/кафе
-const home = { w: 985, h: 1035 }          // жилые дома: +15% по высоте
-const homeWide = { w: 1350, h: 1035 }     // home4 шире остальных домов
-const wide = { w: 1200, h: 600 }
-const fence = { w: 600, h: 300 }          // забор уменьшен на 20%
-const GAP = 10
-const EVA_SPEED = 15
-const WOMAN_SPEED = 7
-const MON_SPEED = 7
+const BG_SCALE = 0.75
+const BG_H = Math.round(SCREEN_H * BG_SCALE)
+const BG_W = BG_H * 2
+const BG_TOP = Math.round(LANE_TOP - 0.593 * BG_H)
+const GAP = -25
+const EVA_SPEED = 10
+const WOMAN_SPEED = 5
+const MON_SPEED = 5
 
-export const BOOK_W = 1200
-export const BOOK_H = 800
 type B = { src: string; w: number; h: number; dy?: number }
+// dy = прозрачный запас снизу файла (gapB * h): опускает картинку, чтобы видимый низ встал на землю
+const spec = (src: string, w: number, h: number, gapB: number, scale = B_Z): B =>
+    ({ src, w: Math.round(w * Z * scale), h: Math.round(h * Z * scale), dy: Math.round(gapB * h * Z * scale) })
+const IMG = "TheHollowOnes/public/images/"
+export const BOOK_W = Math.round(468 * Z * B_Z)
+export const BOOK_H = Math.round(312 * Z * B_Z)
 const BUILDINGS: B[] = [
-    { src: "TheHollowOnes/public/images/clothes.png", ...house, dy: 20 },
-    { src: "TheHollowOnes/public/images/cafe.png", ...house },
-    { src: "TheHollowOnes/public/images/Grocery.png", w: 1320, h: 660 },
-    { src: "TheHollowOnes/public/images/home1.png", w: 1133, h: 1190, dy: 40 },
-    { src: "TheHollowOnes/public/images/home2.png", w: 1182, h: 1242, dy: 40 },
-    { src: "TheHollowOnes/public/images/home3.png", w: 1379, h: 1449, dy: 30 },
-    { src: "TheHollowOnes/public/images/home4.png", w: 1755, h: 1346, dy: 30 },
-    { src: "TheHollowOnes/public/images/Pharmacy.png", ...wide, dy: 30 },
-    { src: "images/bookshop.png", w: BOOK_W, h: BOOK_H },   // книжный магазин — в самом конце города
+    spec("TheHollowOnes/public/images/clothes.png", 472, 431, 0.0459),
+    spec("TheHollowOnes/public/images/cafe.png", 464, 424, 0.02),
+    spec("TheHollowOnes/public/images/Grocery.png", 635, 318, 0.0237),
+    spec("TheHollowOnes/public/images/home1.png", 440, 442, 0.035),
+    spec("TheHollowOnes/public/images/home2.png", 454, 457, 0.0267),
+    spec("TheHollowOnes/public/images/zabor.png", 150, 75, 0.02, FENCE_Z),   // забор между домами: в 2 раза крупнее
+    spec("TheHollowOnes/public/images/home3.png", 511, 514, 0.0158),
+    spec("TheHollowOnes/public/images/home4.png", 726, 532, 0.0176),
+    { ...spec("TheHollowOnes/public/images/Pharmacy.png", 600, 300, 0.02), dy: Math.round(0.02 * 300 * Z * B_Z) + 30 },
+    spec("TheHollowOnes/public/images/bookshop.png", 468, 312, 0.0029),   // книжный магазин — в самом конце города
 ]
 const LEFTS: number[] = []
+const isFenceAt = (i: number) => (BUILDINGS[i]?.src.split("/").pop() ?? "") === "zabor.png"
 let cursor = 60
-for (const b of BUILDINGS) { LEFTS.push(cursor); cursor += b.w + GAP }
+BUILDINGS.forEach((b, i) => {
+    LEFTS.push(cursor)
+    // дома, между которыми стоит забор, стоят вплотную к нему — без промежутка
+    const flush = isFenceAt(i) || isFenceAt(i + 1)
+    cursor += b.w + (flush ? 0 : GAP)
+})
 export const BOOK_LEFT = LEFTS[LEFTS.length - 1]
-const WORLD_W = cursor + 200
+const GATE_X = BOOK_LEFT + BOOK_W + 80
+const WORLD_W = Math.max(cursor + 200, GATE_X + 700)
+
+const GATE_FENCE_W = Math.round(600 * GATE_FENCE_Z)   // большой забор с объявлениями у книжного
+const GATE_FENCE_H = Math.round(300 * GATE_FENCE_Z)
 
 // ---------- КАДРЫ ----------
 const W_WALK = [
@@ -90,6 +131,8 @@ export const cityShown = signal(false)
 export const camX = signal(0)
 const evaX = signal(150)
 const evaY = signal(700)
+const evaFrame = signal(0)
+const evaDir = signal(1)
 const shakeX = signal(0)
 const shakeY = signal(0)
 const dusk = signal(0)
@@ -98,12 +141,15 @@ const evaEnergy = signal(1)
 const womanEnergy = signal(1)
 const drainEva = signal(false)
 const drainWoman = signal(false)
+const joyX = signal(0)
+const joyY = signal(0)
+const joyActive = signal(false)
 
 const womanX = signal(-500)
 const womanFrame = signal(0)
 const womanIdle = signal(false)
-const WOMAN_W = 303
-const WOMAN_H = 413
+const WOMAN_W = Math.round(136 * Z * WOMAN_Z)
+const WOMAN_H = Math.round(186 * Z * WOMAN_Z)
 const WOMAN_FEET = 690
 
 const womanImage = UIImage(W_IDLE[0]).style({ width: WOMAN_W, height: WOMAN_H, objectFit: "contain" })
@@ -119,20 +165,90 @@ effect(() => {
     womanShade.src = src
 })
 
+const evaImage = UIImage(EVA_WALK_RIGHT[0]).style({ width: EVA_W, height: EVA_H, objectFit: "contain" })
+;[...EVA_WALK_RIGHT, ...EVA_WALK_LEFT].forEach((src) => { preloadImage(src, { width: EVA_W, height: EVA_H }).catch(() => {}) })
+effect(() => {
+    const frames = evaDir.value >= 0 ? EVA_WALK_RIGHT : EVA_WALK_LEFT
+    evaImage.src = frames[evaFrame.value % 8] ?? frames[0]
+})
+
 // монстры: mode 0 нет, 1 появляется, 2 идёт, 3 высасывает, 4 исчезает, 5 конец
 type Mon = {
     x: Signal<number>; frame: Signal<number>; mode: Signal<number>
     face: Signal<number>; alpha: Signal<number>; charge: Signal<number>
+    hp: Signal<number>; flash: Signal<number>
     victim: number; spawnAt: number
 }
+const MON_MAX_HP = 3
 const MON_XS = [BOOK_LEFT - 900, BOOK_LEFT - 450, BOOK_LEFT, BOOK_LEFT + 450]
-const MON_W = 300
-const MON_H = 360
+const MON_W = Math.round(135 * Z)
+const MON_H = Math.round(162 * Z)
 const MON_FEET = 690
 const mons: Mon[] = MON_XS.map((_, i) => ({
     x: signal(MON_XS[i]), frame: signal(0), mode: signal(0), face: signal(1),
-    alpha: signal(0), charge: signal(0), victim: i % 2, spawnAt: 10000 + i * 1500,
+    alpha: signal(0), charge: signal(0), hp: signal(MON_MAX_HP), flash: signal(0),
+    victim: i % 2, spawnAt: 10000 + i * 1500,
 }))
+
+// ---------- УДАР МЕЧОМ ----------
+// Анимации боя нет: по тапу на монстра Ева делает «хопа мечом по кругу» — вокруг неё
+// раскручивается белая дуга со сверкающим мечом, а монстр получает урон и отлетает.
+const slashOn = signal(false)
+const slashAngle = signal(0)
+const slashScale = signal(0.7)
+const SLASH_MS = 260
+let slashTimer: ReturnType<typeof setInterval> | null = null
+
+const startSlash = () => {
+    if (slashTimer !== null) clearInterval(slashTimer)
+    const t0 = Date.now()
+    slashOn.value = true
+    slashAngle.value = -50
+    slashScale.value = 0.72
+    slashTimer = setInterval(() => {
+        const p = Math.min(1, (Date.now() - t0) / SLASH_MS)
+        slashAngle.value = -50 + 430 * p
+        slashScale.value = 0.72 + 0.33 * p
+        if (p >= 1) {
+            slashOn.value = false
+            if (slashTimer !== null) { clearInterval(slashTimer); slashTimer = null }
+        }
+    }, 16)
+}
+
+const stopSlash = () => {
+    if (slashTimer !== null) { clearInterval(slashTimer); slashTimer = null }
+    slashOn.value = false
+}
+
+const HIT_RANGE = 320
+const monstersAlive = () => mons.some((m) => m.mode.peek() === 1 || m.mode.peek() === 2 || m.mode.peek() === 3)
+
+// Тап по монстру: замах есть всегда, урон — если монстр в радиусе удара
+const hitMonster = (m: Mon) => {
+    const mode = m.mode.peek()
+    if (mode !== 2 && mode !== 3) return
+    startSlash()
+    if (Math.abs(m.x.peek() - evaX.peek()) > HIT_RANGE) return
+
+    m.flash.value = 1
+    m.hp.value = Math.max(0, m.hp.peek() - 1)
+    // отбрасываем от Евы, чтобы монстр выпустил жертву и пошёл заново
+    const dir = m.x.peek() >= evaX.peek() ? 1 : -1
+    m.x.value = clamp(m.x.peek() + dir * 90, 0, WORLD_W)
+    m.mode.value = 2
+    m.frame.value = 0
+
+    if (m.hp.peek() <= 0) {
+        m.mode.value = 4
+        poofAt(m.x.peek(), mons.indexOf(m))
+        // все монстры повержены — дымка уходит
+        if (!monstersAlive()) {
+            stopMist()
+            setTimeout(() => { if (cityShown.peek()) dusk.value = Math.min(dusk.peek(), 0.15) }, 600)
+        }
+    }
+}
 
 let target = { x: 150, y: 700 }
 let t0 = 0
@@ -174,15 +290,42 @@ function tick() {
         shakeY.value = 0
     }
 
-    // Ева идёт к точке касания
+    // Ева: джойстик или точка касания
     const dx = target.x - evaX.peek()
     const dy = target.y - evaY.peek()
     const d = Math.sqrt(dx * dx + dy * dy)
-    if (d > 6) {
+    if (joyActive.peek()) {
+        target = { x: evaX.peek(), y: evaY.peek() }
+        const jx = joyX.peek()
+        const jy = joyY.peek()
+        if (Math.abs(jx) > 0.02 || Math.abs(jy) > 0.02) {
+            if (Math.abs(jx) > 0.05) evaDir.value = jx >= 0 ? 1 : -1
+            evaX.value = clamp(evaX.peek() + jx * EVA_SPEED, EVA_W / 2, WORLD_W - EVA_W / 2)
+            evaY.value = clamp(evaY.peek() + jy * EVA_SPEED, EVA_MIN_FEET, EVA_MAX_FEET)
+            if (tickN % 4 === 0) evaFrame.value = (evaFrame.value + 1) % 8
+            target = { x: evaX.peek(), y: evaY.peek() }
+        } else {
+            evaFrame.value = 0
+        }
+    } else if (d > 6) {
+        if (Math.abs(dx) > 0.5) evaDir.value = dx >= 0 ? 1 : -1
         evaX.value = clamp(evaX.peek() + (dx / d) * EVA_SPEED, EVA_W / 2, WORLD_W - EVA_W / 2)
         evaY.value = clamp(evaY.peek() + (dy / d) * 6, EVA_MIN_FEET, EVA_MAX_FEET)
+        if (tickN % 4 === 0) evaFrame.value = (evaFrame.value + 1) % 8
+    } else {
+        evaFrame.value = 0
     }
     camX.value = clamp(evaX.peek() - SCREEN_W * 0.35, 0, WORLD_W - SCREEN_W)
+
+    // сквозь прохожую не проходим: упираемся и обходим её сбоку
+    const evaL = evaX.peek() - EVA_W / 2
+    const evaR = evaX.peek() + EVA_W / 2
+    const wL = womanX.peek()
+    const wR = wL + WOMAN_W
+    if (evaR > wL && evaL < wR) {
+        const side = evaX.peek() < wL + WOMAN_W / 2 ? wL - EVA_W / 2 : wR + EVA_W / 2
+        evaX.value = clamp(side, EVA_W / 2, WORLD_W - EVA_W / 2)
+    }
 
     // прохожая
     if (drainWoman.peek()) {
@@ -210,6 +353,7 @@ function tick() {
     let dEva = false
     let dWoman = false
     for (const m of mons) {
+        if (m.flash.peek() > 0) m.flash.value = Math.max(0, m.flash.peek() - 0.08)
         const mode = m.mode.peek()
         if (mode === 0) {
             if (fairyBought.peek() && boughtAt > 0 && now - boughtAt >= 8000 + (m.spawnAt - 10000)) { m.mode.value = 1; m.alpha.value = 0 }
@@ -222,7 +366,7 @@ function tick() {
             continue
         }
         if (mode === 4) {
-            m.alpha.value = Math.max(0, m.alpha.peek() - 0.03)
+            m.alpha.value = Math.max(0, m.alpha.peek() - 0.12)
             if (m.alpha.peek() <= 0) m.mode.value = 5
             continue
         }
@@ -240,7 +384,7 @@ function tick() {
             energy.value = Math.max(0.2, energy.peek() - 0.0025)
             m.charge.value = Math.min(1, m.charge.peek() + 0.0031)
             if (m.victim === 1) dEva = true; else dWoman = true
-            if (energy.peek() <= 0.2) m.mode.value = 4
+            if (energy.peek() <= 0.2) { m.mode.value = 4; poofAt(m.x.peek(), mons.indexOf(m)) }
         }
     }
     drainEva.value = dEva
@@ -266,6 +410,8 @@ export const startMonsterEvent = () => {
         m.charge.value = 0
         m.alpha.value = 0
         m.frame.value = 0
+        m.hp.value = MON_MAX_HP
+        m.flash.value = 0
     }
     dusk.value = 0
     shakeX.value = 0
@@ -275,6 +421,7 @@ export const startMonsterEvent = () => {
 
 export const stopCity = () => {
     if (timer !== null) { clearInterval(timer); timer = null }
+    stopSlash()
     stopMist()
     stopBackpack()
     cityShown.value = false
@@ -297,7 +444,7 @@ export const startCity = () => {
     womanEnergy.value = 1
     for (const m of mons) {
         m.mode.value = 0; m.x.value = MON_XS[mons.indexOf(m)]; m.charge.value = 0
-        m.alpha.value = 0; m.frame.value = 0
+        m.alpha.value = 0; m.frame.value = 0; m.hp.value = MON_MAX_HP; m.flash.value = 0
     }
     resetWoman()
     if (fairyBought.peek()) startMonsterEvent()
@@ -325,12 +472,13 @@ const Building = (b: B, i: number) => {
     const file = b.src.split("/").pop() ?? ""
     const trim = (BOTTOM_GAP[file] ?? 0) * b.h
     const isFence = file === "Cartoon.png"
+    const lift = file === "zabor.png" ? FENCE_LIFT : 0
     const left = isFence ? LEFTS[i] - GAP : LEFTS[i]
     const width = isFence ? b.w + GAP * 2 : b.w
     return UIImage(b.src).style({
         position: "absolute", width, height: b.h,
         left: () => left - camX.value,
-        top: BASE_Y - b.h + trim + (b.dy ?? 0),
+        top: BASE_Y + B_DROP - b.h + trim + (b.dy ?? 0) - lift,
         objectFit: isFence ? "cover" : ["clothes.png", "cafe.png", "home1.png", "home2.png", "home3.png", "home4.png"].includes(file) ? "fill" : "contain",
     })
 }
@@ -355,9 +503,10 @@ const Aura = (cx: () => number, feet: () => number, w: number, h: number, op: ()
     })
 
 const EvaView = () =>
-    UIImage("TheHollowOnes/public/images/girlroom2.png").style({
-        ...abs(EVA_W, EVA_H), objectFit: "contain",
+    UIColumn(evaImage).style({
+        ...abs(EVA_W, EVA_H),
         left: () => evaX.value - EVA_W / 2 - camX.value, top: () => evaY.value - EVA_H,
+        zIndex: 10,
     })
 
 const WomanView = () =>
@@ -381,12 +530,49 @@ const MonsterView = (m: Mon) => {
             const right = m.face.value >= 0
             const list = attack ? (right ? MR_ATK : ML_ATK) : (right ? MR_WALK : ML_WALK)
             return [UIImage(list[m.frame.value % 4]).style({ width: MON_W, height: MON_H, objectFit: "contain" })]
-        }).style({ ...abs(MON_W, MON_H), left: 0, top: 0, opacity: () => m.alpha.value }),
+        }).style({ ...abs(MON_W, MON_H), left: 0, top: 0, opacity: () => m.alpha.value * (1 - 0.55 * m.flash.value) }),
     ).style({
         ...abs(MON_W, MON_H), left, top: MON_FEET - MON_H,
         display: () => (m.mode.value === 0 || m.mode.value === 5 ? "none" : "flex"),
     })
 }
+
+// ---------- МЕЧ: «хопа по кругу» ----------
+// Анимации боя нет: по тапу на монстра вокруг Евы проходит дуга удара с мечом.
+const SLASH_SIZE = 230
+const SlashView = () =>
+    UIColumn(
+        UIImage("TheHollowOnes/public/images/slash_arc.png").style({
+            position: "absolute", left: 0, top: 0, width: SLASH_SIZE, height: SLASH_SIZE,
+            objectFit: "contain",
+        }),
+        UIImage("TheHollowOnes/public/images/sword.png").style({
+            position: "absolute", width: 58, height: 58,
+            left: SLASH_SIZE / 2 - 29, top: 6,
+            transform: "rotate(-10deg)",
+        }),
+    ).style({
+        ...abs(SLASH_SIZE, SLASH_SIZE),
+        left: () => evaX.value - SLASH_SIZE / 2 - camX.value,
+        top: () => evaY.value - EVA_H * 0.5 - SLASH_SIZE / 2,
+        transform: () => `rotate(${slashAngle.value}deg) scale(${slashScale.value})`,
+        transformOrigin: "50% 50%",
+        display: () => (slashOn.value ? "flex" : "none"),
+        zIndex: 12,
+    })
+
+// Слой поверх мира (но под джойстиком): тап по монстру = удар
+const MonsterHit = (m: Mon) =>
+    UIButton()
+        .named(`monster-hit-${mons.indexOf(m)}`)
+        .style({
+            position: "absolute",
+            left: () => m.x.value - MON_W / 2 - camX.value,
+            top: MON_FEET - MON_H,
+            width: MON_W, height: MON_H,
+            display: () => (m.mode.value === 2 || m.mode.value === 3 ? "flex" : "none"),
+        })
+        .onClick(() => hitMonster(m))
 
 // ---------- РЮКЗАК ----------
 const BACKPACK_IMAGE: string | null = null
@@ -408,7 +594,9 @@ export const bookQuestActive = signal(false)
 export type OwnedBook = "fairyTales" | "legends"
 export const ownedBooks = signal<OwnedBook[]>([]).stored("hollow-owned-books")
 export const addBook = (book: OwnedBook) => {
-    if (!ownedBooks.peek().includes(book)) ownedBooks.value = [...ownedBooks.peek(), book]
+    const next = new Set(ownedBooks.peek())
+    next.add(book)
+    ownedBooks.value = [...next]
 }
 
 const msgTip = signal("")
@@ -585,8 +773,14 @@ const Slot = (i: number) => {
         width: SLOT, height: SLOT, borderRadius: 18, justifyContent: "center", alignItems: "center",
         bgColor: () => (isPhone && phoneBlink.value ? GREEN_SOFT : "#eeeef3"),
     })
-    if (!isPhone) return base
-    return UIButton(base).named("slot-phone").style({ width: SLOT, height: SLOT, $pressed: { opacity: 0.8 } }).onClick(openChat)
+    if (isPhone) return UIButton(base).named("slot-phone").style({ width: SLOT, height: SLOT, $pressed: { opacity: 0.8 } }).onClick(openChat)
+    if (book === "legends") {
+        // кнопка создаётся всегда: проверка наличия книги — в обработчике, иначе слот
+        // остаётся некликабельным, если книгу получили уже после сборки рюкзака
+        return UIButton(base).named("slot-legends").style({ width: SLOT, height: SLOT, $pressed: { opacity: 0.8 } })
+            .onClick(() => { if (ownedBooks.value.includes("legends")) strangeBookShown.value = true })
+    }
+    return base
 }
 
 const SlotRow = (a: number, b: number, c: number) => UIRow(Slot(a), Slot(b), Slot(c)).style({ gap: 14, width: "100%", justifyContent: "space-evenly" })
@@ -640,16 +834,16 @@ const makeChat = () =>
         }),
         UIRow(
             UIButton(UIText("👍").style({ color: "#1f1f22", fontSize: 22, fontWeight: 700, textAlign: "center" }))
-                .style({ flex: 1, height: 44, borderRadius: 22, bgColor: "#ffffff", justifyContent: "center", alignItems: "center", $pressed: { opacity: 0.7 } })
+                .style({ width: 84, height: 44, borderRadius: 22, bgColor: "#ffffff", justifyContent: "center", alignItems: "center", $pressed: { opacity: 0.7 } })
                 .onClick(() => { evaReply.value = "👍" }),
             UIButton(UIText("OK").style({ color: "#1f1f22", fontSize: 18, fontWeight: 700, textAlign: "center" }))
-                .style({ flex: 1, height: 44, borderRadius: 22, bgColor: "#ffffff", justifyContent: "center", alignItems: "center", $pressed: { opacity: 0.7 } })
+                .style({ width: 84, height: 44, borderRadius: 22, bgColor: "#ffffff", justifyContent: "center", alignItems: "center", $pressed: { opacity: 0.7 } })
                 .onClick(() => { evaReply.value = "OK" }),
             UIButton(UIText("😐").style({ color: "#1f1f22", fontSize: 22, fontWeight: 700, textAlign: "center" }))
-                .style({ flex: 1, height: 44, borderRadius: 22, bgColor: "#ffffff", justifyContent: "center", alignItems: "center", $pressed: { opacity: 0.7 } })
+                .style({ width: 84, height: 44, borderRadius: 22, bgColor: "#ffffff", justifyContent: "center", alignItems: "center", $pressed: { opacity: 0.7 } })
                 .onClick(() => { evaReply.value = "😐" }),
         ).style({
-            position: "absolute", left: 20, right: 20, bottom: 24, gap: 10, zIndex: 15,
+            position: "absolute", left: 0, right: 0, bottom: 32, gap: 10, justifyContent: "center", zIndex: 15,
             display: () => (chatOpen.value && msgCount.value >= MOM_MESSAGES.length && !evaReply.value ? "flex" : "none"),
         }),
         UIText(() => msgTipText.value).style({
@@ -675,7 +869,11 @@ export const makeCity = () =>
             UIColumn().style({ position: "absolute", top: BG_TOP + BG_H, left: 0, right: 0, bottom: 0, bgColor: "#444452" }),
             ...Array.from({ length: Math.ceil(WORLD_W / BG_W) + 2 }, (_, i) => Tile(i)),
             ...BUILDINGS.map(Building),
-            Shadow(() => evaX.value, () => evaY.value, 120, () => evaEnergy.value),
+            UIImage("TheHollowOnes/public/images/zabor.png").style({
+                position: "absolute", left: () => GATE_X - camX.value, top: BASE_Y - GATE_FENCE_H,
+                width: GATE_FENCE_W, height: GATE_FENCE_H, objectFit: "cover",
+            }),
+            Shadow(() => evaX.value, () => evaY.value, 140, () => evaEnergy.value),
             Shadow(() => womanX.value + WOMAN_W / 2, () => WOMAN_FEET, 220, () => womanEnergy.value),
             WomanView(),
             ...mons.map(MonsterView),
@@ -684,6 +882,7 @@ export const makeCity = () =>
                 () => (drainEva.value ? 0.4 * evaEnergy.value * (0.6 + 0.4 * flick.value) : 0)),
             Aura(() => womanX.value + WOMAN_W / 2, () => WOMAN_FEET, 100, 150,
                 () => (drainWoman.value ? 0.4 * womanEnergy.value * (0.6 + 0.4 * flick.value) : 0)),
+            SlashView(),
         ).style({ ...abs(SCREEN_W, SCREEN_H), left: () => shakeX.value, top: () => shakeY.value }),
         UIColumn().style({ ...abs(SCREEN_W, SCREEN_H), left: 0, top: 0, bgColor: "#2b0d4d", opacity: () => dusk.value * 0.55 }),
         UIButton().style({ ...abs(SCREEN_W, SCREEN_H), left: 0, top: 0 }).named("city-touch").onTouchStart(ev => {
@@ -691,6 +890,57 @@ export const makeCity = () =>
             go(ev.clientX, ev.clientY)
             ev.track({ onMove: p => go(p.clientX, p.clientY) })
         }),
+        // клики по монстрам — поверх тап-слоя города, под джойстиком
+        UIColumn(...mons.map(MonsterHit)).style({
+            ...abs(SCREEN_W, SCREEN_H), left: 0, top: 0, zIndex: 5,
+            display: () => (cityShown.value && !cityUiOpen.value ? "flex" : "none"),
+        }),
+        UIColumn(
+            UIColumn().style({
+                position: "absolute",
+                left: () => 28 + joyX.value * 28,
+                top: () => 28 + joyY.value * 28,
+                width: 40, height: 40, borderRadius: 20, bgColor: "#ffffffdd",
+            }),
+        ).style({
+            position: "absolute", right: 20, bottom: 20, width: 96, height: 96, borderRadius: 48,
+            border: "2px solid #ffffffaa", bgColor: "#ffffff55", zIndex: 20,
+            display: () => (cityShown.value && !cityUiOpen.value ? "flex" : "none"),
+        }),
+        UIButton()
+            .named("city-joystick")
+            .style({
+                position: "absolute", right: 20, bottom: 20, width: 96, height: 96, borderRadius: 48,
+                zIndex: 21, display: () => (cityShown.value && !cityUiOpen.value ? "flex" : "none"),
+            })
+            .onTouchStart((ev) => {
+                const update = (x: number, y: number) => {
+                    const cx = SCREEN_W - 20 - 48
+                    const cy = SCREEN_H - 20 - 48
+                    let dx = x - cx
+                    let dy = y - cy
+                    const len = Math.sqrt(dx * dx + dy * dy)
+                    const max = 28
+                    if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max }
+                    joyX.value = dx / max
+                    joyY.value = dy / max
+                    joyActive.value = true
+                }
+                update(ev.clientX, ev.clientY)
+                ev.track({
+                    onMove: (p) => update(p.clientX, p.clientY),
+                    onEnd: () => { joyX.value = 0; joyY.value = 0; joyActive.value = false },
+                    onCancel: () => { joyX.value = 0; joyY.value = 0; joyActive.value = false },
+                })
+            }),
+        UIButton(UIText("PARK").style({ color: "#ffffff", fontSize: 15, fontWeight: 700 }))
+            .named("park-gate")
+            .style({
+                position: "absolute", left: () => GATE_X + Math.round(245 * GATE_FENCE_Z) - camX.value, top: BASE_Y - Math.round(215 * GATE_FENCE_Z),
+                width: 110, height: 52, borderRadius: 8, zIndex: 20,
+                bgColor: "#7a4b2a", border: "3px solid #d9a066", $pressed: { opacity: 0.65 },
+            })
+            .onClick(() => startPark()),
         makeBackpack(),
     ).style({
         top: 0, left: 0, right: 0, bottom: 0, bgColor: "#3a3a3e",
