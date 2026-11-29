@@ -1,14 +1,10 @@
-import { audioMode } from "./audioGate"
 import { POSTER_SRC, posterReady } from "./boot"
 
 export const started = signal(false)
 export const introVoice = new AudioPlayer(asset("/audio/i12.mp3"))
 
-const audioPromptOpen = signal(false)
-
-const chooseAudio = (mode: "auto" | "manual") => {
-    audioMode.value = mode
-    audioPromptOpen.value = false
+// Озвучка всегда играет сама: выбора режима и кнопки звука больше нет.
+const startGame = () => {
     started.value = true
     introVoice.play()
 }
@@ -39,25 +35,7 @@ export const makeHud = () =>
         UIButton(UIText("Play").style({ color: "#ffffff", fontSize: 20, fontWeight: 700 }))
             .named("play")
             .style({ width: 200, height: 56, borderRadius: 28, bgColor: "#1e2a5a", $pressed: { opacity: 0.8 } })
-            .onClick(() => { audioPromptOpen.value = true }),
-        UIColumn(
-            UIButton().style({ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }),
-            UIText("Как воспроизводить озвучку?").style({
-                color: "#ffffff", fontSize: 22, fontWeight: 700, textAlign: "center",
-            }),
-            UIButton(UIText("Автовоспроизведение").style({ color: "#ffffff", fontSize: 18, fontWeight: 700 }))
-                .named("audio-auto")
-                .style({ width: 280, height: 54, borderRadius: 27, bgColor: "#1e2a5a", $pressed: { opacity: 0.8 } })
-                .onClick(() => chooseAudio("auto")),
-            UIButton(UIText("По кнопке").style({ color: "#1f1f22", fontSize: 18, fontWeight: 700 }))
-                .named("audio-manual")
-                .style({ width: 280, height: 54, borderRadius: 27, bgColor: "#a9adb3", $pressed: { opacity: 0.8 } })
-                .onClick(() => chooseAudio("manual")),
-        ).style({
-            position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
-            bgColor: "#000000b8", alignItems: "center", justifyContent: "center", gap: 16,
-            display: () => (audioPromptOpen.value ? "flex" : "none"), zIndex: 1000,
-        }),
+            .onClick(startGame),
     ).style({
         top: 0, left: 0, right: 0, bottom: 0,
         alignItems: "center", justifyContent: "flex-end", paddingBottom: 45, gap: 0,
