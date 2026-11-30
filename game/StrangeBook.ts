@@ -4,9 +4,12 @@
 // (тап по слову → тап по пропуску, либо перетащить пальцем).
 // Верно — пропуск и слово загораются зелёным; неверно — красным, слово возвращается в банк.
 // Тап по слову в тексте показывает перевод над словом (словарик под каждый текст).
-export const strangeBookShown = signal(false)
+import { LazyAudio } from "./voice"
 
-const IMG = "TheHollowOnes/public/images/"
+export const strangeBookShown = signal(false)
+const gardenBookMode = signal(false)
+let onGardenSpellComplete: (() => void) | null = null
+// const IMG = "TheHollowOnes/public/images/"
 
 type WordDict = Record<string, string>
 
@@ -201,19 +204,57 @@ const makePuzzle = (words: string[]): Puzzle => ({
 
 // Страницы идут парами: текст на чистом листе, затем иллюстрация.
 const PAGES: BookPage[] = [
-    { image: IMG + "book_page.png", title: "The Goddess of the Moon", text: GODDESS_TEXT, fs: 15, dir: DICT_GODDESS, blanks: ["goddess", "protected", "ancient", "brave"] },
-    { image: IMG + "book_goddess_of_night.png" },
-    { image: IMG + "book_page.png", title: "Superspeed", text: SUPerspeed_TEXT, author: "written by Robert Louis Stevenson", fs: 14, center: true, dir: DICT_SUPERSPEED, blanks: ["fairies", "battle", "meadows", "painted"] },
-    { image: IMG + "book_railway_twilight.png" },
-    { image: IMG + "book_page.png", title: "Cure", text: CURE_TEXT, author: "written by William Wordsworth", fs: 14, center: true, dir: DICT_CURE, blanks: ["lonely", "crowd", "daffodils", "breeze"] },
-    { image: IMG + "book_daffodils.png" },
-    { image: IMG + "book_page.png", title: "Strength", text: STRENGTH_TEXT, author: "written by Robert Louis Stevenson", fs: 14, center: true, dir: DICT_STRENGTH, blanks: ["moon", "wind", "riding", "gallop"] },
-    { image: IMG + "book_moonlit_rider.png" },
+    { image: "TheHollowOnes/public/images/8.png", title: "The Goddess of the Moon", text: GODDESS_TEXT, fs: 17, dir: DICT_GODDESS, blanks: ["goddess", "protected", "ancient", "brave"] },
+    { image: "TheHollowOnes/public/images/Goddess.png" },
+    { image: "TheHollowOnes/public/images/9.png", title: "Superspeed", text: SUPerspeed_TEXT, author: "written by Robert Louis Stevenson", fs: 16, center: true, dir: DICT_SUPERSPEED, blanks: ["fairies", "battle", "meadows", "painted"] },
+    { image: "TheHollowOnes/public/images/Railway.png" },
+    { image: "TheHollowOnes/public/images/10.png", title: "Cure", text: CURE_TEXT, author: "written by William Wordsworth", fs: 16, center: true, dir: DICT_CURE, blanks: ["lonely", "crowd", "daffodils", "breeze"] },
+    { image: "TheHollowOnes/public/images/Enchanted.png" },
+    { image: "TheHollowOnes/public/images/11.png", title: "Strength", text: STRENGTH_TEXT, author: "written by Robert Louis Stevenson", fs: 16, center: true, dir: DICT_STRENGTH, blanks: ["moon", "wind", "riding", "gallop"] },
+    { image: "TheHollowOnes/public/images/Moonlit.png" },
 ]
 
 PAGES.forEach((p) => {
     if (p.blanks) p.puzzle = makePuzzle(p.blanks)
-    preloadImage(p.image, { width: 390, height: 844 }).catch(() => {})
+    preloadImage(p.image, {
+        width: 390,
+        height: 844
+    }).catch((err) => {
+        console.log("Image loading error:", p.image, err)
+    })
+})
+export const openGardenBook = (onComplete: () => void) => {
+    gardenBookMode.value = true
+    onGardenSpellComplete = onComplete
+
+    page.value = 0
+    selected.value = ""
+    drag.value = null
+
+    const puzzle = PAGES[0].puzzle
+
+    if (puzzle) {
+        puzzle.slots.forEach(s => s.value = "")
+        puzzle.status.forEach(s => s.value = "")
+    }
+
+    strangeBookShown.value = true
+}
+
+// Озвучка текстовых страниц: включается сама при открытии страницы, обрывается при смене страницы или закрытии книги
+const voiceGoddess = new LazyAudio(asset("/audio/goddess.mp3"))
+const voiceSpeed = new LazyAudio(asset("/audio/superspeed.mp3"))
+const voiceCure = new LazyAudio(asset("/audio/cure.mp3"))
+const voiceStrength = new LazyAudio(asset("/audio/strength.mp3"))
+const pageVoices: Array<LazyAudio | null> = [voiceGoddess, null, voiceSpeed, null, voiceCure, null, voiceStrength, null]
+pageVoices.forEach((v) => { if (v) v.ungated = true })
+
+effect(() => {
+    const shown = strangeBookShown.value
+    const p = page.value
+    pageVoices.forEach((v) => { if (v) v.stop() })
+    const v = pageVoices[p]
+    if (shown && v) { v.time = 0; v.play() }
 })
 
 const clearTip = () => { tip.value = ""; tipText.value = "" }
@@ -234,10 +275,16 @@ const showTip = (id: string, translation: string, ev: ClickEvent) => {
 }
 
 const goPage = (delta: number) => {
+    if (gardenBookMode.peek()) return
+
     clearTip()
     selected.value = ""
     drag.value = null
-    page.value = Math.max(0, Math.min(PAGES.length - 1, page.value + delta))
+
+    page.value = Math.max(
+        0,
+        Math.min(PAGES.length - 1, page.value + delta)
+    )
 }
 
 // ============================ ЛОГИКА ПРОПУСКОВ ============================
@@ -261,9 +308,26 @@ const placeWord = (pz: Puzzle, i: number, word: string) => {
         }
     })
     if (norm(word) === norm(pz.words[i])) {
-        pz.slots[i].value = word           // верно — зелёным
-        pz.status[i].value = "ok"
-    } else {
+    pz.slots[i].value = word
+    pz.status[i].value = "ok"
+
+    if (
+        gardenBookMode.peek() &&
+        pz === PAGES[0].puzzle &&
+        pz.status.every(s => s.value === "ok")
+    ) {
+        gardenBookMode.value = false
+
+        const callback = onGardenSpellComplete
+        onGardenSpellComplete = null
+
+        setTimeout(() => {
+            strangeBookShown.value = false
+
+            if (callback) callback()
+        }, 800)
+    }
+} else {
         pz.slots[i].value = word           // неверно — красным и слово возвращается в банк
         pz.status[i].value = "bad"
         resetBad(pz, i, word)
@@ -336,7 +400,7 @@ const TextLine = (line: string, pz: Puzzle, pi: number, dict: WordDict | undefin
             nodes.push(WordRun(token, dict, fs))
         }
     })
-    return UIRow(nodes).style({
+    return UIRow(nodes).style({ 
         width: "100%", gap: 3, flexWrap: "wrap", alignItems: "center",
         justifyContent: center ? "center" : "flex-start",
         marginBottom: center ? 3 : 6,
@@ -388,7 +452,12 @@ const Chip = (pz: Puzzle, word: string, pi: number) => {
 
 const PageView = (p: BookPage, i: number) => {
     const base = UIImage(p.image).style({
-        position: "absolute", top: 0, left: 0, width: 390, height: 844, objectFit: "fill",
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: 390,
+        height: 844,
+        objectFit: "fill",
     })
     const visible = () => (page.value === i ? "flex" : "none")
     if (!p.text || !p.puzzle) {
@@ -429,7 +498,7 @@ const PageView = (p: BookPage, i: number) => {
     return UIColumn(
         base,
         UIColumn(...children).style({
-            position: "absolute", top: 100, left: 34, right: 34,
+            position: "absolute", top: 140, left: 34, right: 34,
             alignItems: "stretch",
         }),
     ).style({
@@ -503,6 +572,6 @@ export const makeStrangeBook = () =>
         ArrowButton(-1),
         ArrowButton(1),
     ).style({
-        top: 0, left: 0, right: 0, bottom: 0, bgColor: "#241528", zIndex: 300,
+        top: 0, left: 0, right: 0, bottom: 0, bgColor: "#f4e5c7", zIndex: 300,
         display: () => (strangeBookShown.value ? "flex" : "none"),
     })

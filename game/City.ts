@@ -21,8 +21,9 @@ export const B_SCALE = B_Z
 export const B_DROP_PX = B_DROP
 export const BASE_Y = 536
 const LANE_TOP = BASE_Y - 24
-const EVA_W = Math.round(130 * Z)
-const EVA_H = Math.round(240 * Z)
+const EVA_SCALE = 1.25
+const EVA_W = Math.round(130 * Z * EVA_SCALE)
+const EVA_H = Math.round(240 * Z * EVA_SCALE)
 const EVA_MIN_FEET = 640
 const EVA_MAX_FEET = SCREEN_H - 40
 const EVA_WALK_RIGHT = [
@@ -63,6 +64,7 @@ const IMG = "TheHollowOnes/public/images/"
 export const BOOK_W = Math.round(468 * Z * B_Z)
 export const BOOK_H = Math.round(312 * Z * B_Z)
 const BUILDINGS: B[] = [
+    spec("TheHollowOnes/public/images/garden.png", 1024, 341, 0.15, 1),
     spec("TheHollowOnes/public/images/clothes.png", 472, 431, 0.0459),
     spec("TheHollowOnes/public/images/cafe.png", 464, 424, 0.02),
     spec("TheHollowOnes/public/images/Grocery.png", 635, 318, 0.0237),
@@ -136,6 +138,10 @@ const evaDir = signal(1)
 const shakeX = signal(0)
 const shakeY = signal(0)
 const dusk = signal(0)
+const gardenHint = signal(false)
+const gardenUnlocked = signal(false)
+let gardenHintShown = false
+let gardenHintAt = 0
 const flick = signal(0)
 const evaEnergy = signal(1)
 const womanEnergy = signal(1)
@@ -181,8 +187,9 @@ type Mon = {
 }
 const MON_MAX_HP = 3
 const MON_XS = [BOOK_LEFT - 900, BOOK_LEFT - 450, BOOK_LEFT, BOOK_LEFT + 450]
-const MON_W = Math.round(135 * Z)
-const MON_H = Math.round(162 * Z)
+const MON_SCALE = 3
+const MON_W = Math.round(135 * Z * MON_SCALE)
+const MON_H = Math.round(162 * Z * MON_SCALE)
 const MON_FEET = 690
 const mons: Mon[] = MON_XS.map((_, i) => ({
     x: signal(MON_XS[i]), frame: signal(0), mode: signal(0), face: signal(1),
@@ -258,6 +265,8 @@ let stops: number[] = []
 let stopIdx = 0
 let idleUntil = 0
 let respawnAt = 0
+const evaDamaged = signal(false)
+let damageTimeout: ReturnType<typeof setTimeout> | null = null
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -320,16 +329,17 @@ function tick() {
     // сквозь прохожую не проходим: узкие хитбоксы у ног и только когда стоим на её линии,
     // иначе её огромный спрайт превращается в невидимую стену через всю улицу
     const DEPTH = 46          // насколько близко по глубине должны стоять
-    const EVA_HALF = 24       // полуширина Евы у ног
+    const EVA_HALF = 24 * EVA_SCALE       // полуширина Евы у ног
     const WOMAN_HALF = 40     // полуширина прохожей у ног
     if (Math.abs(evaY.peek() - WOMAN_FEET) < DEPTH) {
         const ex = evaX.peek()
         const wx = womanX.peek() + WOMAN_W / 2
         const overlap = EVA_HALF + WOMAN_HALF - Math.abs(ex - wx)
         if (overlap > 0) {
-            // мягко выталкиваем в сторону, а не телепортируем — так можно обойти
+            // выталкиваем с силой, пропорциональной глубине проникновения
             const dir = ex <= wx ? -1 : 1
-            evaX.value = clamp(ex + dir * Math.min(overlap, 8), EVA_W / 2, WORLD_W - EVA_W / 2)
+            const pushForce = Math.min(overlap, EVA_SPEED)
+            evaX.value = clamp(ex + dir * pushForce, EVA_W / 2, WORLD_W - EVA_W / 2)
         }
     }
 
@@ -381,7 +391,7 @@ function tick() {
         m.face.value = vdx >= 0 ? 1 : -1
         if (mode === 2) {
             if (tickN % 4 === 0) m.frame.value = (m.frame.peek() + 1) % 4
-            if (Math.abs(vdx) < 100) { m.mode.value = 3; m.frame.value = 0 }
+            if (Math.abs(vdx) < MON_W * 0.7) { m.mode.value = 3; m.frame.value = 0 }
             else m.x.value += Math.sign(vdx) * MON_SPEED
         } else {
             if (Math.abs(vdx) > 160) { m.mode.value = 2; continue }
@@ -395,12 +405,19 @@ function tick() {
     }
     drainEva.value = dEva
     drainWoman.value = dWoman
-    if (!dEva && evaEnergy.peek() < 1) evaEnergy.value = Math.min(1, evaEnergy.peek() + 0.004)
+    if (dEva && !evaDamaged.peek()) {
+        evaDamaged.value = true
+        if (damageTimeout) clearTimeout(damageTimeout)
+        damageTimeout = setTimeout(() => {
+            evaDamaged.value = false
+        }, 10000)
+    }
+    if (!dEva && evaEnergy.peek() < 1 && !evaDamaged.peek()) evaEnergy.value = Math.min(1, evaEnergy.peek() + 0.004)
     if (!dWoman && womanEnergy.peek() < 1) womanEnergy.value = Math.min(1, womanEnergy.peek() + 0.004)
 }
 
 // Монстры и дымка начинаются только после покупки книги Fairy Tale
-const fairyBought = signal(false)
+const fairyBought = signal(false).stored("hollow-fairy-bought")
 let boughtAt = 0
 export const buyFairyTale = () => {
     if (fairyBought.peek()) return
@@ -427,6 +444,7 @@ export const startMonsterEvent = () => {
 
 export const stopCity = () => {
     if (timer !== null) { clearInterval(timer); timer = null }
+    if (damageTimeout) { clearTimeout(damageTimeout); damageTimeout = null }
     stopSlash()
     stopMist()
     stopBackpack()
@@ -435,6 +453,8 @@ export const stopCity = () => {
 
 export const startCity = () => {
     if (timer !== null) clearInterval(timer)
+    if (damageTimeout) { clearTimeout(damageTimeout); damageTimeout = null }
+    evaDamaged.value = false
     stopMist()
     cityShown.value = true
     t0 = Date.now()
@@ -454,7 +474,7 @@ export const startCity = () => {
     }
     resetWoman()
     if (fairyBought.peek()) startMonsterEvent()
-    startBackpackHint()
+    if (!phoneSeen.peek()) startBackpackHint()
     timer = setInterval(tick, 40)
 }
 
@@ -587,6 +607,7 @@ const MOM_MESSAGES = [
     "Eva, please go to the bookstore and buy some fairy tales for children.",
     "Your cousin's birthday is coming up soon. We'll give him a book and a toy!",
 ]
+const PHONE_AUDIO = new AudioPlayer(asset("/audio/phone_notification.wav"))
 const MSG_DELAYS = [700, 2000]
 const hintBlink = signal(false)
 const invOpen = signal(false)
@@ -653,7 +674,7 @@ const MessageText = (text: string, idx: number) => {
     return UIText(lines).style({ fontSize: 15, lineHeight: 20, color: "#000000", width: "100%", textWrap: "pretty" })
 }
 
-let phoneSeen = false
+const phoneSeen = signal(false).stored("hollow-phone-seen")
 let hintTimeout: ReturnType<typeof setTimeout> | null = null
 let hintBlinkTimer: ReturnType<typeof setInterval> | null = null
 let hintEndTimeout: ReturnType<typeof setTimeout> | null = null
@@ -669,7 +690,6 @@ const stopHint = () => {
 
 export const startBackpackHint = () => {
     stopBackpack()
-    phoneSeen = false
     hintTimeout = setTimeout(() => {
         hintBlinkTimer = setInterval(() => { hintBlink.value = !hintBlink.peek() }, 300)
         hintEndTimeout = setTimeout(() => {
@@ -691,7 +711,8 @@ export function stopBackpack() {
 
 const startPhoneBlink = () => {
     stopPhoneBlink()
-    if (phoneSeen) return
+    if (phoneSeen.peek()) return
+    PHONE_AUDIO.play()
     phoneBlink.value = true
     phoneTimer = setInterval(() => { phoneBlink.value = !phoneBlink.peek() }, 450)
 }
@@ -710,12 +731,12 @@ const openChat = () => {
     chatOpen.value = true
     msgTimeouts.forEach(clearTimeout)
     msgTimeouts = []
-    if (phoneSeen) { msgCount.value = MOM_MESSAGES.length; return }
+    if (phoneSeen.peek()) { msgCount.value = MOM_MESSAGES.length; return }
     msgCount.value = 0
     MOM_MESSAGES.forEach((_, i) => {
         msgTimeouts.push(setTimeout(() => {
             msgCount.value = i + 1
-            if (i === MOM_MESSAGES.length - 1) { phoneSeen = true; bookQuestActive.value = true }
+            if (i === MOM_MESSAGES.length - 1) { phoneSeen.value = true; bookQuestActive.value = true }
         }, MSG_DELAYS[i] ?? (i + 1) * 1200))
     })
 }
@@ -725,7 +746,7 @@ const closeChat = () => {
     msgTimeouts.forEach(clearTimeout)
     msgTimeouts = []
     chatOpen.value = false
-    if (!phoneSeen) startPhoneBlink()
+    if (!phoneSeen.peek()) startPhoneBlink()
 }
 
 const icon = (src: SvgSource, size: number, color: string) =>
@@ -891,6 +912,11 @@ export const makeCity = () =>
             SlashView(),
         ).style({ ...abs(SCREEN_W, SCREEN_H), left: () => shakeX.value, top: () => shakeY.value }),
         UIColumn().style({ ...abs(SCREEN_W, SCREEN_H), left: 0, top: 0, bgColor: "#2b0d4d", opacity: () => dusk.value * 0.55 }),
+        UIColumn().style({
+            ...abs(SCREEN_W, SCREEN_H), left: 0, top: 0, bgColor: "#808080",
+            opacity: () => (evaDamaged.value ? 0.5 : 0),
+            transition: "opacity 0.5s",
+        }),
         UIButton().style({ ...abs(SCREEN_W, SCREEN_H), left: 0, top: 0 }).named("city-touch").onTouchStart(ev => {
             const go = (x: number, y: number) => { target = { x: x + camX.peek(), y } }
             go(ev.clientX, ev.clientY)

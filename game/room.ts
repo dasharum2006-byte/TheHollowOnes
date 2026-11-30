@@ -98,6 +98,43 @@ let purrHold = false
 let catDragged = false
 const purrSound = new LazyAudio(asset("/audio/cat_purr.wav"))
 purrSound.ungated = true            // мурчание — фоновый звук, круглой кнопкой не блокируется
+
+const sceneFrame = signal(0)
+let sceneTimeout: ReturnType<typeof setTimeout> | null = null
+
+const DAD_SEQUENCE = [
+    "TheHollowOnes/public/images/albomparents/Father and Daughter at the Desk.png",
+    "TheHollowOnes/public/images/albomparents/Warm Family Work Chat Moment.png",
+    "TheHollowOnes/public/images/albomparents/dadlaptop.png",
+]
+const PLANE_SEQUENCE = [
+    "TheHollowOnes/public/images/albomparents/airport.png",
+    "TheHollowOnes/public/images/albomparents/Sunset Cockpit_ Pilots at Controls(1).png",
+    "TheHollowOnes/public/images/albomparents/Aviation and Programming Bookshelf Display.png",
+]
+
+export const pageImage = () => {
+    const p = page.value
+    if (p === 4) return DAD_SEQUENCE[sceneFrame.value] ?? DAD_SEQUENCE[0]
+    if (p === 6) return PLANE_SEQUENCE[sceneFrame.value] ?? PLANE_SEQUENCE[0]
+    return "TheHollowOnes/public/images/roomgirl.png"
+}
+
+export const startSceneAnimation = () => {
+    if (sceneTimeout) clearTimeout(sceneTimeout)
+    sceneFrame.value = 0
+    const p = page.peek()
+    const sequence = p === 4 ? DAD_SEQUENCE : p === 6 ? PLANE_SEQUENCE : null
+    if (!sequence) return
+
+    const nextFrame = (frame: number) => {
+        if (frame >= sequence.length || page.peek() !== p) return
+        sceneFrame.value = frame
+        sceneTimeout = setTimeout(() => nextFrame(frame + 1), 1000)
+    }
+    nextFrame(0)
+}
+
 const stopPurr = () => {
     purrSound.stop()
     if (purrTimer !== null) { clearInterval(purrTimer); purrTimer = null }
@@ -161,7 +198,8 @@ const GIRL_FRAMES = {
    let choiceTimer: ReturnType<typeof setTimeout> | null = null                                                   
                                                                                                                   
    const enterPage = (n: number) => {                                                                             
-       page.value = n                                                                                             
+       page.value = n
+       startSceneAnimation()                                                                                             
        clearTip()                                                                                                 
        clearNext()                                                                                                
        choicesShown.value = false                                                                                 
@@ -439,7 +477,11 @@ const GIRL_FRAMES = {
            textWrap: "pretty",  
            fontWeight: bold ? 700 : "normal"                                                                                  
        })                                                                                                         
-   }                                                                                                              
+   }
+   
+    const RoomImage = () => UIImage(() => pageImage()).style({
+        position: "absolute", top: 0, left: 0, right: 0, bottom: 0, objectFit: "cover"
+    })
                                                                                                                   
    const seaShown = signal(false)                                                                                 
    const seaDone = signal(false)                                                                                  

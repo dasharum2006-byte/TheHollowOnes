@@ -25,7 +25,7 @@ const IMG = "TheHollowOnes/public/images/"
 // ---------- КАРТИНКИ (подставь свои) ----------
 const PARK_BG = IMG + "ParkSunset.png"          // фон парка, как был (1688 в ширину)
 const FOREST_BG = IMG + "ParkTwilight.png"      // ЗАГЛУШКА для леса: поставь настоящий фон леса
-const PORTAL_IMAGE: string | null = null        // сюда путь к картинке портала, например IMG + "portal.png"
+const PORTAL_IMAGE = IMG + "portal.png"
 const CAT_SRC = IMG + "animationcat/cat_8.png"
 const BG_W = 1688
 const SIGN_W = 1266                              // указатель 1536x1024, масштаб по высоте экрана
@@ -109,6 +109,10 @@ export const PORTAL_DICTIONARY: Record<string, string> = {
 
  
 // ---------- ГОЛОС (ЗАГЛУШКА ПОД АУДИО) ----------
+const PORTAL_AUDIO = new AudioPlayer(asset("/audio/portal_open.wav"))
+PORTAL_AUDIO.volume = 0.7
+const endingMusic = new AudioPlayer(asset("/audio/Chapter1.mp3"))
+endingMusic.volume = 0.5
 // import { LazyAudio as AudioPlayer } from "./voice"            // раскомментируй вместе с кодом ниже
 // const portalVoice = new AudioPlayer(asset("/audio/portal.mp3"))  // "Eva, put the right words into the spell..."
 const PORTAL_VOICE_MS = 4500         // сколько ждать до экрана с заклинанием. Поставь длину аудио + 500
@@ -338,6 +342,7 @@ const setSlot = (i: number, word: string, st: "" | "ok" | "bad") => {
  
 const solved = () => {
     phase.value = "done"
+    PORTAL_AUDIO.play()
     portalOpen.value = true
     stopPortalVoice()
     setTimeout(() => {
@@ -475,8 +480,8 @@ const makePuzzle = () =>
     })
  
 // ---------- ПОРТАЛ И СЦЕНА У ПОРТАЛА ----------
-const PORTAL_W = 190
-const PORTAL_H = 310
+const PORTAL_W = 228
+const PORTAL_H = 372
  
 let portalTimeouts: ReturnType<typeof setTimeout>[] = []
 let fadeTimer: ReturnType<typeof setInterval> | null = null
@@ -522,6 +527,8 @@ const PortalView = () => {
         position: "absolute", width: PORTAL_W, height: PORTAL_H, objectFit: "contain",
         left: () => sx(PORTAL_X) - PORTAL_W / 2, top: GROUND_Y + 10 - PORTAL_H,
         opacity: () => (portalOpen.value ? 1 : 0.8),
+        boxShadow: () => (portalOpen.value ? "0 0 60px 20px #8fffd0" : "none"),
+        transition: "box-shadow 1s",
     })
 }
  

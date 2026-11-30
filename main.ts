@@ -1,4 +1,3 @@
-import "./game/boot"                 // первым: постер меню грузится раньше остальных картинок
 import { BACKGROUND, SCREEN_W, SCREEN_H } from "./game/config"
 import { createBackdrop } from "./world/Backdrop"
 import { makeHud, started } from "./game/hud"
@@ -16,6 +15,8 @@ const scene = new Scene2D({ background: BACKGROUND })
 const backdrop = new Sprite({ texture: createBackdrop(SCREEN_W, SCREEN_H), size: [SCREEN_W, SCREEN_H] })
 backdrop.z = -1
 scene.add(backdrop)
+
+
 
 effect(() => { backdrop.visible = !started.value })
 
